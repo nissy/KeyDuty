@@ -2,8 +2,10 @@
 
 "action.choose" = "Choose key or action";
 "action.displayOff" = "Turn off display";
+"action.list" = "Actions";
 "action.lock" = "Lock screen";
 "action.mediaHelp" = "Media commands target the current or most recent playback app chosen by macOS. Play and pause are separate commands.";
+"action.openURI" = "Open URL Scheme";
 "action.pause" = "Pause media";
 "action.play" = "Play media";
 "action.screensaver" = "Start screen saver";
@@ -15,6 +17,9 @@
 "action.short.sleep" = "Sleep";
 "action.sleep" = "Put Mac to sleep";
 "action.type" = "Destination type";
+"action.uri" = "URL Scheme";
+"action.uriApply" = "Apply";
+"action.uriName" = "Display name (optional)";
 "assignments.capsLockSplitHelp" = "The Caps Lock assignment runs once when you press the key.";
 "assignments.count" = "Assignments: %ld";
 "assignments.delete" = "Delete assignment";
@@ -39,6 +44,7 @@
 "behavior.press" = "On press";
 "common.action" = "Action";
 "common.add" = "Add";
+"common.cancel" = "Cancel";
 "common.all" = "All";
 "common.destination" = "Destination";
 "common.done" = "Done";
@@ -55,11 +61,13 @@
 "error.eventSource" = "Could not create a keyboard event source.";
 "error.identifyPermission" = "Input Monitoring permission is required to identify keyboards.";
 "error.inputOnly" = "“%@” can only be used as an input.";
+"error.invalidURI" = "Enter a URL that includes a scheme.";
 "error.keyboardInfo" = "Could not retrieve keyboard information (IOHID: %@).";
 "error.listenRevoked" = "Input Monitoring permission was revoked.";
 "error.hidKeyRemapping" = "Could not update the HID key remap. Check for key mappings in macOS or other apps.";
 "error.modifierOutput" = "Cannot send modifier key code %@.";
 "error.monitor" = "Could not start monitoring. Check Input Monitoring permission and the system state.";
+"error.openURI" = "Could not open the URL.";
 "error.postDenied" = "Permission to post keyboard events has not been granted.";
 "error.sleep" = "Sleep request failed (error code: %@).";
 "error.systemAsKey" = "System actions cannot be sent as keys.";

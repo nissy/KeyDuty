@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 enum ModifierKey: String, CaseIterable, Codable, Identifiable, Sendable {
     case leftCommand
@@ -57,11 +58,30 @@ enum ModifierKey: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+struct OpenURIAction: Codable, Equatable, Hashable, Sendable {
+    var uri: String
+    var name: String?
+
+    var url: URL? {
+        guard let url = URL(string: uri.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme != nil else { return nil }
+        return url
+    }
+
+    var displayName: String {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+            return L10n.text("action.openURI")
+        }
+        return name
+    }
+}
+
 enum KeyAction: Codable, Equatable, Hashable, Sendable {
     case none
     case sendKey(keyCode: CGKeyCode)
     case fnGlobe
     case system(SystemAction)
+    case openURI(OpenURIAction)
 
     static let eisu = KeyAction.sendKey(keyCode: 102)
     static let kana = KeyAction.sendKey(keyCode: 104)
@@ -100,6 +120,8 @@ enum KeyAction: Codable, Equatable, Hashable, Sendable {
             return ModifierKey.function.displayName
         case let .system(action):
             return action.displayName
+        case let .openURI(action):
+            return action.displayName
         }
     }
 
@@ -111,6 +133,8 @@ enum KeyAction: Codable, Equatable, Hashable, Sendable {
             false // 単独キーの HID 置き換えとしてのみ有効。
         case let .sendKey(keyCode):
             !ModifierKey.isModifierKeyCode(keyCode) && SystemKey.from(keyCode: keyCode) == nil
+        case let .openURI(action):
+            action.url != nil
         }
     }
 
@@ -118,6 +142,13 @@ enum KeyAction: Codable, Equatable, Hashable, Sendable {
         if case let .system(action) = self { return action }
         return nil
     }
+
+    var uriAction: OpenURIAction? {
+        if case let .openURI(action) = self { return action }
+        return nil
+    }
+
+    var usesActionQueue: Bool { systemAction != nil || uriAction != nil }
 
     // 修飾キーの出力は、単独キーの押下から解放まで保持する割り当てに限る。
     var heldModifier: ModifierKey? {

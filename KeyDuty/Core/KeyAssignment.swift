@@ -69,7 +69,7 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
         if sourceKeyCode == HIDKeyboardUsage.capsLockKeyCode { return L10n.text("behavior.press") }
         if !sourceModifiers.isEmpty { return L10n.text("behavior.shortcut") }
         if modifierKey != nil { return L10n.text("behavior.tap") }
-        return action.systemAction == nil ? L10n.text("behavior.remap") : L10n.text("behavior.release")
+        return action.usesActionQueue ? L10n.text("behavior.release") : L10n.text("behavior.remap")
     }
 
     var isValid: Bool {
@@ -113,7 +113,7 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
         guard !enabled || supportsPressRelease else { return }
         if enabled, !hasConfiguredPressReleaseActions {
             if pressReleaseActions.isEmpty, action.heldModifier == nil, action != .fnGlobe {
-                if modifierKey == nil, sourceModifiers.isEmpty, action.systemAction == nil {
+                if modifierKey == nil, sourceModifiers.isEmpty, !action.usesActionQueue {
                     pressReleaseActions.onPress = action
                 } else {
                     pressReleaseActions.onRelease = action

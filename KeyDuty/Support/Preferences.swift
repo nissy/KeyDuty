@@ -74,7 +74,7 @@ final class Preferences: ObservableObject {
 
     @Published var idleAction: KeyAction {
         didSet {
-            guard idleAction.isValid, idleAction.systemAction == nil else {
+            guard idleAction.isValid, !idleAction.usesActionQueue else {
                 idleAction = .eisu
                 return
             }
@@ -120,7 +120,7 @@ final class Preferences: ObservableObject {
             }
         }
 
-        if !idleAction.isValid || idleAction.systemAction != nil { idleAction = .eisu }
+        if !idleAction.isValid || idleAction.usesActionQueue { idleAction = .eisu }
 
         persist(keyAssignments, forKey: DefaultsKey.keyAssignments)
         defaults.set(true, forKey: DefaultsKey.keyboardExclusionsMigrated)

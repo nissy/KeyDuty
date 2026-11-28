@@ -2,8 +2,10 @@
 
 "action.choose" = "キー／アクションを選択";
 "action.displayOff" = "画面をオフにする";
+"action.list" = "アクション一覧";
 "action.lock" = "画面をロックする";
 "action.mediaHelp" = "メディア操作は、macOSが選ぶ現在・直前の再生アプリが対象です。再生と一時停止はそれぞれ専用の操作です。";
+"action.openURI" = "URLスキームを開く";
 "action.pause" = "メディアを一時停止する";
 "action.play" = "メディアを再生する";
 "action.screensaver" = "スクリーンセーバを開始する";
@@ -15,6 +17,9 @@
 "action.short.sleep" = "スリープ";
 "action.sleep" = "Macをスリープさせる";
 "action.type" = "割り当ての種類";
+"action.uri" = "URLスキーム";
+"action.uriApply" = "適用";
+"action.uriName" = "表示名（任意）";
 "assignments.capsLockSplitHelp" = "Caps Lockの割り当ては、押したときに1回実行されます。";
 "assignments.count" = "%ld件";
 "assignments.delete" = "この割り当てを削除";
@@ -39,6 +44,7 @@
 "behavior.press" = "押して実行";
 "common.action" = "アクション";
 "common.add" = "追加";
+"common.cancel" = "キャンセル";
 "common.all" = "すべて";
 "common.destination" = "割り当て先";
 "common.done" = "完了";
@@ -55,11 +61,13 @@
 "error.eventSource" = "キーイベントソースを作成できませんでした。";
 "error.identifyPermission" = "キーボードの識別には入力監視の許可が必要です。";
 "error.inputOnly" = "「%@」は入力専用です。";
+"error.invalidURI" = "スキームを含むURLを入力してください。";
 "error.keyboardInfo" = "キーボード情報を取得できません（IOHID: %@）。";
 "error.listenRevoked" = "入力監視の権限が取り消されました。";
 "error.hidKeyRemapping" = "キーのHID置き換えを更新できませんでした。macOSやほかのアプリのキー割り当てを確認してください。";
 "error.modifierOutput" = "修飾キーのキーコード（%@）は送信できません。";
 "error.monitor" = "イベント監視を開始できませんでした。入力監視の権限またはシステム状態を確認してください。";
+"error.openURI" = "URLを開けませんでした。";
 "error.postDenied" = "キーイベントを送信する権限がありません。";
 "error.sleep" = "スリープ要求が失敗しました（エラーコード: %@）。";
 "error.systemAsKey" = "システムアクションはキーとして送信できません。";

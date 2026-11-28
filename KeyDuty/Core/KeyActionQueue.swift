@@ -1,7 +1,22 @@
 @preconcurrency import CoreGraphics
+import AppKit
+
+enum URIActionError: LocalizedError {
+    case invalidURI
+    case couldNotOpen
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURI: L10n.text("error.invalidURI")
+        case .couldNotOpen: L10n.text("error.openURI")
+        }
+    }
+}
 
 @MainActor
 final class KeyActionQueue {
+    typealias URIOpener = @MainActor (URL) -> Bool
+
     struct Input: Hashable {
         let senderID: UInt64
         let keyCode: CGKeyCode
@@ -9,6 +24,7 @@ final class KeyActionQueue {
 
     private let sender: KeySender
     private let executor: any SystemActionExecuting
+    private let openURI: URIOpener
     private let preferences: Preferences
     private let isSuspended: @MainActor () -> Bool
     private let onError: @MainActor (Error) -> Void
@@ -17,16 +33,18 @@ final class KeyActionQueue {
     private var inputTasks: [Input: Task<Void, Never>] = [:]
 
     init(sender: KeySender, executor: any SystemActionExecuting, preferences: Preferences,
+         openURI: @escaping URIOpener,
          isSuspended: @escaping @MainActor () -> Bool, onError: @escaping @MainActor (Error) -> Void) {
         self.sender = sender
         self.executor = executor
         self.preferences = preferences
+        self.openURI = openURI
         self.isSuspended = isSuspended
         self.onError = onError
     }
 
     func perform(_ action: KeyAction, triggeringEvent: CGEvent? = nil, input: Input? = nil) throws {
-        if action.systemAction != nil || input.flatMap({ inputTasks[$0] }) != nil {
+        if action.usesActionQueue || input.flatMap({ inputTasks[$0] }) != nil {
             enqueue(action, input: input)
         } else {
             try sender.send(action, triggeringEvent: triggeringEvent)
@@ -44,7 +62,7 @@ final class KeyActionQueue {
     private func enqueue(_ action: KeyAction, input: Input?) {
         let generation = generation
         let previousInput = input.flatMap { inputTasks[$0] }
-        let previousSystem = action.systemAction != nil ? systemTask : nil
+        let previousSystem = action.usesActionQueue ? systemTask : nil
         // OS操作の順序と、同じ入力の押下・解放の順序をそれぞれ保持する。
         // 解放側のキーは、別の入力のOS操作を待たない。
         let task = Task { @MainActor [weak self] in
@@ -54,6 +72,9 @@ final class KeyActionQueue {
             do {
                 if let systemAction = action.systemAction {
                     try await executor.execute(systemAction)
+                } else if let uriAction = action.uriAction {
+                    guard let url = uriAction.url else { throw URIActionError.invalidURI }
+                    guard openURI(url) else { throw URIActionError.couldNotOpen }
                 } else {
                     try sender.send(action)
                 }
@@ -67,7 +88,7 @@ final class KeyActionQueue {
                 onError(error)
             }
         }
-        if action.systemAction != nil { systemTask = task }
+        if action.usesActionQueue { systemTask = task }
         if let input { inputTasks[input] = task }
     }
 }

@@ -109,7 +109,7 @@ final class KeySender {
             try send(keyCode: keyCode, triggeringEvent: triggeringEvent)
         case .fnGlobe:
             throw KeySenderError.modifierKeyNotAllowed(ModifierKey.function.keyCode)
-        case .system:
+        case .system, .openURI:
             throw KeySenderError.systemActionNotSupported
         }
     }

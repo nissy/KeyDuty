@@ -31,6 +31,7 @@ final class KeyMonitor: NSObject {
     let preferences: Preferences
     private let sender: KeySender
     private let actionExecutor: any SystemActionExecuting
+    private let openURI: KeyActionQueue.URIOpener
     let keyboardDeviceManager: KeyboardDeviceManager
     private let hidKeyRemapper: HIDKeyRemapper
     private let isSecureInputEnabled: () -> Bool
@@ -60,7 +61,7 @@ final class KeyMonitor: NSObject {
     private var keyPressObservation: AnyCancellable?
     private var hidObservations: Set<AnyCancellable> = []
     lazy var actionQueue = KeyActionQueue(
-        sender: sender, executor: actionExecutor, preferences: preferences,
+        sender: sender, executor: actionExecutor, preferences: preferences, openURI: openURI,
         isSuspended: { [weak self] in self?.isInputSuspended ?? true }, onError: onError
     )
 
@@ -79,6 +80,7 @@ final class KeyMonitor: NSObject {
         preferences: Preferences,
         sender: KeySender,
         actionExecutor: any SystemActionExecuting = SystemActionExecutor(),
+        openURI: @escaping KeyActionQueue.URIOpener = { NSWorkspace.shared.open($0) },
         keyboardDeviceManager: KeyboardDeviceManager = .shared,
         hidKeyRemapper: HIDKeyRemapper = HIDKeyRemapper(),
         isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
@@ -91,6 +93,7 @@ final class KeyMonitor: NSObject {
         self.preferences = preferences
         self.sender = sender
         self.actionExecutor = actionExecutor
+        self.openURI = openURI
         self.keyboardDeviceManager = keyboardDeviceManager
         self.hidKeyRemapper = hidKeyRemapper
         self.isSecureInputEnabled = isSecureInputEnabled

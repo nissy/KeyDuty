@@ -45,6 +45,7 @@
 		7336BDF7F9AD58521DED0186 /* ConfigurationWarningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256D87C370789DF47E0896A0 /* ConfigurationWarningView.swift */; };
 		77A5092D0518AC8A5B9E958D /* typing-kira-deep.wav in Resources */ = {isa = PBXBuildFile; fileRef = 827A43719FF7D9C8D868CDBF /* typing-kira-deep.wav */; };
 		77E0F0BC321176D42D786ED3 /* ModifierStateMachineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E98FECAEE5A31356F0081B /* ModifierStateMachineTests.swift */; };
+		798F1378620BFC8C900A6169 /* OpenURIActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5638351D2269D55CC3EA3C5 /* OpenURIActionTests.swift */; };
 		7A1F77A716A62C8C765050DC /* PressReleasePreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0639CC0BD81A49F59BA8758 /* PressReleasePreferencesTests.swift */; };
 		7C16D43ED34FF1E5CA607B09 /* DeviceKeyRemapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B45F32B0E04BBD359069116 /* DeviceKeyRemapperTests.swift */; };
 		7C56CB8DCCB41DEA7A5292E2 /* ShortcutRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63BF1615ECA7A6ADBFB7BBE7 /* ShortcutRecordingTests.swift */; };
@@ -203,6 +204,7 @@
 		E403B0B6C9DFA3EC311F0643 /* HIDKeyboardUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HIDKeyboardUsage.swift; sourceTree = "<group>"; };
 		E42D5AEB645D156D159F322B /* AcceleratingStepper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceleratingStepper.swift; sourceTree = "<group>"; };
 		E4AE85C16613465543052A1B /* KeyAssignmentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAssignmentsView.swift; sourceTree = "<group>"; };
+		E5638351D2269D55CC3EA3C5 /* OpenURIActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenURIActionTests.swift; sourceTree = "<group>"; };
 		E6A4BE5A19DDC1342CD3EC17 /* ShortcutPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutPreferencesTests.swift; sourceTree = "<group>"; };
 		E867B3E1762D8C866A86DC0E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		EB147B5C027A285E85B4D67F /* KeyCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCatalog.swift; sourceTree = "<group>"; };
@@ -274,6 +276,7 @@
 				379EE37741AE103F82D4E2C1 /* ModifierEditingRegressionTests.swift */,
 				F5E98FECAEE5A31356F0081B /* ModifierStateMachineTests.swift */,
 				850BA7C3F51BBAF56BE6BC3B /* MonitorSuspensionStateTests.swift */,
+				E5638351D2269D55CC3EA3C5 /* OpenURIActionTests.swift */,
 				45EDADBFCE459167242E4B1D /* PreferencesTests.swift */,
 				47B7453BC0B6F408AA9BA18D /* PressReleaseMonitorTests.swift */,
 				F0639CC0BD81A49F59BA8758 /* PressReleasePreferencesTests.swift */,
@@ -541,6 +544,7 @@
 				E71655F8B8BBD3E8425F4FF5 /* ModifierEditingRegressionTests.swift in Sources */,
 				77E0F0BC321176D42D786ED3 /* ModifierStateMachineTests.swift in Sources */,
 				56AF3ACAA9BFB4DE73A8190F /* MonitorSuspensionStateTests.swift in Sources */,
+				798F1378620BFC8C900A6169 /* OpenURIActionTests.swift in Sources */,
 				A20F20900FA287270E5CE87E /* PreferencesTests.swift in Sources */,
 				1FFB0E6FBD12D839E63BAA43 /* PressReleaseMonitorTests.swift in Sources */,
 				7A1F77A716A62C8C765050DC /* PressReleasePreferencesTests.swift in Sources */,

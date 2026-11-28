@@ -26,7 +26,7 @@ struct KeyRemapper {
     private enum Output {
         case key(CGKeyCode)
         case modifier(ModifierKey)
-        case action(SystemAction)
+        case action(KeyAction)
         case shortcut(KeyboardShortcut, KeyAction)
         case pressRelease(PressReleaseActions)
     }
@@ -39,7 +39,7 @@ struct KeyRemapper {
     mutating func remap(
         _ event: CGEvent,
         mappings: [CGKeyCode: CGKeyCode],
-        actions: [CGKeyCode: SystemAction] = [:],
+        actions: [CGKeyCode: KeyAction] = [:],
         shortcuts: [KeyboardShortcut: KeyAction] = [:],
         pressReleaseActions: [KeyboardShortcut: PressReleaseActions] = [:],
         modifiers: ShortcutModifiers? = nil
@@ -81,7 +81,7 @@ struct KeyRemapper {
                           isPressRelease: true)
         case let .action(action):
             return consume(event, source: source, output: output,
-                           action: actions[source] == action ? .system(action) : nil)
+                           action: actions[source] == action ? action : nil)
         case let .shortcut(shortcut, action):
             return consume(event, source: source, output: output,
                            action: shortcuts[shortcut] == action ? action : nil)
@@ -136,7 +136,7 @@ struct KeyRemapper {
 
     private func initialOutput(
         for shortcut: KeyboardShortcut,
-        mappings: [CGKeyCode: CGKeyCode], actions: [CGKeyCode: SystemAction],
+        mappings: [CGKeyCode: CGKeyCode], actions: [CGKeyCode: KeyAction],
         shortcuts: [KeyboardShortcut: KeyAction], pressReleaseActions: [KeyboardShortcut: PressReleaseActions]
     ) -> Output {
         let source = shortcut.keyCode
@@ -149,7 +149,7 @@ struct KeyRemapper {
         if let actions = pressReleaseActions[KeyboardShortcut(keyCode: source, modifiers: [])], actions.isValid {
             return .pressRelease(actions)
         }
-        if let action = actions[source] { return .action(action) }
+        if let action = actions[source], action.usesActionQueue, action.isValid { return .action(action) }
         let mapped = mappings[source] ?? source
         if let modifier = KeyAction.sendKey(keyCode: mapped).heldModifier { return .modifier(modifier) }
         return .key(KeyAction.sendKey(keyCode: mapped).isValid ? mapped : source)
