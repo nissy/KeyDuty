@@ -45,6 +45,7 @@
 		7A1F77A716A62C8C765050DC /* PressReleasePreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0639CC0BD81A49F59BA8758 /* PressReleasePreferencesTests.swift */; };
 		7C16D43ED34FF1E5CA607B09 /* DeviceKeyRemapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B45F32B0E04BBD359069116 /* DeviceKeyRemapperTests.swift */; };
 		7C56CB8DCCB41DEA7A5292E2 /* ShortcutRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63BF1615ECA7A6ADBFB7BBE7 /* ShortcutRecordingTests.swift */; };
+		7FB6D4A5640B9FC0B176E4A4 /* CapsLockRemapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115DC8ED0FDFB5C4CF1980B2 /* CapsLockRemapper.swift */; };
 		827F178E3A09366F7C04D089 /* TypingSoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91885A25EC957372270F111E /* TypingSoundTests.swift */; };
 		82E965D13576FB189B944B58 /* typing-saku-deep.wav in Resources */ = {isa = PBXBuildFile; fileRef = 42DBC188E5F70332EC3E77ED /* typing-saku-deep.wav */; };
 		8967B5A4903193A01858B832 /* KeySender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17F89720763E1F3C3FA8028A /* KeySender.swift */; };
@@ -120,6 +121,7 @@
 		0B1092C969858AA231AB0310 /* IdleKeySendingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleKeySendingTests.swift; sourceTree = "<group>"; };
 		0F1569998FC5F65E2016CE52 /* AssignmentKeyboardPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssignmentKeyboardPicker.swift; sourceTree = "<group>"; };
 		1118E8303A9AF5C02EC9D4BB /* KeyAssignmentPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAssignmentPreferencesTests.swift; sourceTree = "<group>"; };
+		115DC8ED0FDFB5C4CF1980B2 /* CapsLockRemapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapsLockRemapper.swift; sourceTree = "<group>"; };
 		127E743A3B95C2EE76262BAE /* typing-kira.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "typing-kira.wav"; sourceTree = "<group>"; };
 		1318B486F85FA84BFBAA561E /* KeyAssignment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAssignment.swift; sourceTree = "<group>"; };
 		15A297FCA023787C8451849B /* KeyboardDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDeviceManager.swift; sourceTree = "<group>"; };
@@ -361,6 +363,7 @@
 		E65303F751858B75305EFF4F /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				115DC8ED0FDFB5C4CF1980B2 /* CapsLockRemapper.swift */,
 				5FE310FC71EF14BC3B9FA3BF /* DeviceKeyRemapper.swift */,
 				4DA27FEC432E234E068C71B3 /* KeyAction.swift */,
 				462777EE123EB7D8D9627EE1 /* KeyActionQueue.swift */,
@@ -551,6 +554,7 @@
 				BB66B95796EC97B7D361EDC8 /* ActionPicker.swift in Sources */,
 				8E9A051D78ECC21332E6EC0F /* App.swift in Sources */,
 				D16945E16B03A6361D061D01 /* AssignmentKeyboardPicker.swift in Sources */,
+				7FB6D4A5640B9FC0B176E4A4 /* CapsLockRemapper.swift in Sources */,
 				7336BDF7F9AD58521DED0186 /* ConfigurationWarningView.swift in Sources */,
 				671EFDFBCFC8D3ABC37FA2A1 /* ConfigurationWarnings.swift in Sources */,
 				C72E739B6990A782CB316855 /* DeviceKeyRemapper.swift in Sources */,

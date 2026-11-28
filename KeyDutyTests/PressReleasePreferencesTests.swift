@@ -98,11 +98,11 @@ final class PressReleasePreferencesTests: XCTestCase {
         XCTAssertTrue(assignment.isValid)
     }
 
-    func testCapsLockKeepsItsToggleBehavior() {
+    func testCapsLockUsesSinglePressBehavior() {
         var assignment = KeyAssignment(sourceKeyCode: 57, action: .eisu)
         assignment.setSeparatesPressAndRelease(true)
         XCTAssertFalse(assignment.separatesPressAndRelease)
-        XCTAssertEqual(assignment.behaviorName, L10n.text("behavior.toggle"))
+        XCTAssertEqual(assignment.behaviorName, L10n.text("behavior.press"))
         XCTAssertTrue(assignment.isValid)
         assignment.separatesPressAndRelease = true
         assignment.pressReleaseActions.onRelease = .kana

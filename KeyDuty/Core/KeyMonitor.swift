@@ -26,6 +26,7 @@ final class KeyMonitor: NSObject {
     private let sender: KeySender
     private let actionExecutor: any SystemActionExecuting
     private let keyboardDeviceManager: KeyboardDeviceManager
+    private let capsLockRemapper: CapsLockRemapper
     private let isSecureInputEnabled: () -> Bool
     private let currentModifierFlags: () -> CGEventFlags
     private let now: () -> TimeInterval
@@ -35,12 +36,13 @@ final class KeyMonitor: NSObject {
     private var stateMachine = DeviceModifierState()
     private var keyRemapper = DeviceKeyRemapper()
     private var functionKeyState = FunctionKeyState()
-    private var capsLockEnabled: Bool
+    private var hasCapsLockRemappingError = false
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var startupSuppressedMasks: CGEventFlags = []
     private var healthTimer: Timer?
     private var idleTimer: Timer?
+    private var inputTiming = KeyInputTiming()
     private var lastKeyPressAt: TimeInterval?
     private var keyPressTracker = KeyPressTracker()
     private var hasIdleFired = false
@@ -49,6 +51,7 @@ final class KeyMonitor: NSObject {
     private var recordingObservation: AnyCancellable?
     private var deviceRemovalObservation: AnyCancellable?
     private var keyPressObservation: AnyCancellable?
+    private var capsLockObservations: Set<AnyCancellable> = []
     private lazy var actionQueue = KeyActionQueue(
         sender: sender, executor: actionExecutor, preferences: preferences,
         isSuspended: { [weak self] in self?.isInputSuspended ?? true }, onError: onError
@@ -70,6 +73,7 @@ final class KeyMonitor: NSObject {
         sender: KeySender,
         actionExecutor: any SystemActionExecuting = SystemActionExecutor(),
         keyboardDeviceManager: KeyboardDeviceManager = .shared,
+        capsLockRemapper: CapsLockRemapper = CapsLockRemapper(),
         isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
         currentModifierFlags: @escaping () -> CGEventFlags = { CGEventSource.flagsState(.combinedSessionState) },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
@@ -81,18 +85,20 @@ final class KeyMonitor: NSObject {
         self.sender = sender
         self.actionExecutor = actionExecutor
         self.keyboardDeviceManager = keyboardDeviceManager
+        self.capsLockRemapper = capsLockRemapper
         self.isSecureInputEnabled = isSecureInputEnabled
         self.currentModifierFlags = currentModifierFlags
         self.now = now
-        capsLockEnabled = currentModifierFlags().contains(.maskAlphaShift)
         self.onError = onError
         self.onStatusChange = onStatusChange
         super.init()
         keyPressTracker.reset(flags: currentModifierFlags())
         registerLifecycleObservers()
-        recordingObservation = preferences.$isRecordingKey.removeDuplicates().dropFirst().sink { [weak self] _ in
-            self?.resetState()
-        }
+        recordingObservation = preferences.$isRecordingKey.removeDuplicates().dropFirst()
+            .sink { [weak self] recording in
+                self?.resetState()
+                self?.refreshCapsLockRemapping(isRecording: recording)
+            }
         keyPressObservation = keyboardDeviceManager.keyPresses.sink { [weak self] deep in
             guard let self, self.preferences.typingSoundEnabled, !self.isInputSuspended else { return }
             onTypingSound(self.preferences.typingSound, deep)
@@ -101,6 +107,7 @@ final class KeyMonitor: NSObject {
             // 切断した実キーの解放が届かない場合も、変換先の押下状態を残さない。
             self?.resetState(preservingOriginalKeys: false)
         }
+        observeCapsLockRemapping()
     }
 
     func start() {
@@ -145,6 +152,7 @@ final class KeyMonitor: NSObject {
         Logger.keyMonitor.info("CGEventTap started")
         onStatusChange(true)
         startTimers()
+        refreshCapsLockRemapping()
     }
 
     func stop() {
@@ -164,6 +172,7 @@ final class KeyMonitor: NSObject {
             CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
+        refreshCapsLockRemapping()
     }
 
     func resetState(preservingOriginalKeys: Bool = true) {
@@ -179,23 +188,26 @@ final class KeyMonitor: NSObject {
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
+            if type == .tapDisabledByTimeout {
+                Logger.inputTiming.warning("CGEventTap disabled by timeout")
+            }
             return event
         }
 
         guard !sender.isOwnEvent(event) else { return event }
+        let timing = KeyInputTiming.start(type: type, event: event)
+        defer { if let timing { inputTiming.record(timing) } }
 
         if keyPressTracker.isPress(
             type: type, event: event,
             senderID: type == .flagsChanged ? keyboardDeviceManager.origin(for: event).senderID : 0
         ) {
-            lastKeyPressAt = now()
-            hasIdleFired = false
+            recordKeyPress()
         }
 
         if captureRecordedInput(type: type, event: event) { return nil }
         if isInputSuspended {
             resetState()
-            capsLockEnabled = event.flags.contains(.maskAlphaShift)
             functionKeyState.update(event)
             return event
         }
@@ -212,10 +224,6 @@ final class KeyMonitor: NSObject {
 
         switch type {
         case .flagsChanged:
-            if event.getIntegerValueField(.keyboardEventKeycode) == 57 {
-                handleCapsLock(event)
-                return event
-            }
             if handleFlagsChanged(event) { return nil }
         case .keyDown:
             stateMachine.cancel()
@@ -256,17 +264,6 @@ final class KeyMonitor: NSObject {
             releaseRemappedKeys()
             onError(error)
             return event
-        }
-    }
-
-    private func releaseRemappedKeys(preservingOriginalKeys: Bool = true) {
-        actionQueue.cancel()
-        for keyCode in keyRemapper.reset(preservingOriginalKeys: preservingOriginalKeys) {
-            do {
-                try sender.release(keyCode: keyCode)
-            } catch {
-                onError(error)
-            }
         }
     }
 
@@ -327,6 +324,7 @@ final class KeyMonitor: NSObject {
 
     @objc
     private func checkEventTapHealth() {
+        inputTiming.logSummary()
         let secureInput = isSecureInputEnabled()
         if secureInput != wasSecureInput {
             wasSecureInput = secureInput
@@ -340,7 +338,10 @@ final class KeyMonitor: NSObject {
             onError(KeyMonitorError.listenAccessDenied)
             return
         }
-        guard !CGEvent.tapIsEnabled(tap: eventTap) else { return }
+        guard !CGEvent.tapIsEnabled(tap: eventTap) else {
+            refreshCapsLockRemapping()
+            return
+        }
 
         resetState()
         CGEvent.tapEnable(tap: eventTap, enable: true)
@@ -348,6 +349,7 @@ final class KeyMonitor: NSObject {
             Logger.keyMonitor.warning("CGEventTap re-enable failed; recreating")
             recreateEventTap()
         }
+        refreshCapsLockRemapping()
     }
 
     @objc
@@ -374,13 +376,6 @@ final class KeyMonitor: NSObject {
         start()
     }
 
-    private func stopTimers() {
-        healthTimer?.invalidate()
-        healthTimer = nil
-        idleTimer?.invalidate()
-        idleTimer = nil
-    }
-
     private func destroyEventTap() {
         stopTimers()
         if let runLoopSource {
@@ -392,11 +387,31 @@ final class KeyMonitor: NSObject {
             CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
+        refreshCapsLockRemapping()
         onStatusChange(false)
     }
 }
 
 extension KeyMonitor {
+    private func releaseRemappedKeys(preservingOriginalKeys: Bool = true) {
+        actionQueue.cancel()
+        for keyCode in keyRemapper.reset(preservingOriginalKeys: preservingOriginalKeys) {
+            do {
+                try sender.release(keyCode: keyCode)
+            } catch {
+                onError(error)
+            }
+        }
+    }
+
+    private func stopTimers() {
+        inputTiming.logSummary()
+        healthTimer?.invalidate()
+        healthTimer = nil
+        idleTimer?.invalidate()
+        idleTimer = nil
+    }
+
     private func captureRecordedInput(type: CGEventType, event: CGEvent) -> Bool {
         guard preferences.isRecordingKey, !suspensionState.isSuspended, !isSecureInputEnabled(),
               [.keyDown, .keyUp, .flagsChanged, SystemKeyInput.eventType].contains(type),
@@ -410,81 +425,58 @@ extension KeyMonitor {
         let currentFlags = currentModifierFlags()
         keyPressTracker.reset(flags: currentFlags)
         functionKeyState.isPressed = currentFlags.contains(.maskSecondaryFn)
-        capsLockEnabled = currentFlags.contains(.maskAlphaShift)
         for key in ModifierKey.allCases where currentFlags.contains(key.flagMask) {
             startupSuppressedMasks.insert(key.flagMask)
         }
     }
 
-    private func handleCapsLock(_ event: CGEvent) {
+    private func observeCapsLockRemapping() {
+        preferences.$keyAssignments.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshCapsLockRemapping() }.store(in: &capsLockObservations)
+        keyboardDeviceManager.$devices.dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshCapsLockRemapping() }.store(in: &capsLockObservations)
+        keyboardDeviceManager.capsLockPresses
+            .sink { [weak self] origin in self?.handleCapsLockPress(origin) }.store(in: &capsLockObservations)
+    }
+
+    private var capsLockAssignment: KeyAssignment? {
+        preferences.activeAssignments.first { $0.sourceKeyCode == CapsLockRemapper.keyCode }
+    }
+
+    private func refreshCapsLockRemapping(isRecording: Bool? = nil) {
+        let keyboards = keyboardDeviceManager.keyboardOrigins
+        let assignment = isRunning && !(isRecording ?? preferences.isRecordingKey) &&
+            !suspensionState.isSuspended && !isSecureInputEnabled() ? capsLockAssignment : nil
+        let enabled = keyboards.compactMap { origin in
+            assignment?.applies(to: origin.keyboardID) == true ? origin.senderID : nil
+        }
+        let succeeded = capsLockRemapper.update(connected: Set(keyboards.map(\.senderID)), enabled: Set(enabled))
+        if !succeeded && !hasCapsLockRemappingError { onError(KeyMonitorError.capsLockRemappingFailed) }
+        hasCapsLockRemappingError = !succeeded
+    }
+
+    private func recordKeyPress() {
+        lastKeyPressAt = now()
+        hasIdleFired = false
+    }
+
+    private func handleCapsLockPress(_ origin: KeyboardEventOrigin) {
+        guard capsLockRemapper.activeDevices.contains(origin.senderID), !isInputSuspended,
+              let assignment = capsLockAssignment, assignment.applies(to: origin.keyboardID) else { return }
         stateMachine.cancel()
-        let enabled = event.flags.contains(.maskAlphaShift)
-        guard enabled != capsLockEnabled else { return }
-        capsLockEnabled = enabled
-        let origin = keyboardDeviceManager.origin(for: event)
-        guard let action = preferences.assignments(for: origin.keyboardID).first(where: {
-            $0.sourceKeyCode == 57 && $0.sourceModifiers.isEmpty
-        })?.action else { return }
+        recordKeyPress()
         do {
-            try actionQueue.perform(action, triggeringEvent: event)
+            try actionQueue.perform(assignment.action)
         } catch {
             onError(error)
         }
     }
 
-    private func registerLifecycleObservers() {
-        let workspaceCenter = NSWorkspace.shared.notificationCenter
-        workspaceCenter.addObserver(
-            self,
-            selector: #selector(suspendForSystemSleep),
-            name: NSWorkspace.willSleepNotification,
-            object: nil
-        )
-        workspaceCenter.addObserver(
-            self,
-            selector: #selector(resumeFromSystemSleep),
-            name: NSWorkspace.didWakeNotification,
-            object: nil
-        )
-
-        DistributedNotificationCenter.default().addObserver(
-            self,
-            selector: #selector(suspendForScreenLock),
-            name: Notification.Name("com.apple.screenIsLocked"),
-            object: nil
-        )
-        DistributedNotificationCenter.default().addObserver(
-            self,
-            selector: #selector(resumeFromScreenLock),
-            name: Notification.Name("com.apple.screenIsUnlocked"),
-            object: nil
-        )
-    }
-
-    @objc
-    private func suspendForSystemSleep() {
-        updateSuspensionReason(.systemSleep, active: true)
-    }
-
-    @objc
-    private func resumeFromSystemSleep() {
-        updateSuspensionReason(.systemSleep, active: false)
-    }
-
-    @objc
-    private func suspendForScreenLock() {
-        updateSuspensionReason(.screenLock, active: true)
-    }
-
-    @objc
-    private func resumeFromScreenLock() {
-        updateSuspensionReason(.screenLock, active: false)
-    }
-
-    private func updateSuspensionReason(_ reason: MonitorSuspensionState.Reason, active: Bool) {
+    func updateSuspensionReason(_ reason: MonitorSuspensionState.Reason, active: Bool) {
         guard suspensionState.set(reason, active: active) else { return }
         resetState()
         lastKeyPressAt = nil
         hasIdleFired = false
+        refreshCapsLockRemapping()
     }
 }

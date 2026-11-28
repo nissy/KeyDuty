@@ -64,7 +64,7 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
     var behaviorName: String {
         guard sourceKeyCode != nil else { return L10n.text("common.unset") }
         if separatesPressAndRelease { return L10n.text("behavior.split") }
-        if sourceKeyCode == 57 { return L10n.text("behavior.toggle") }
+        if sourceKeyCode == CapsLockRemapper.keyCode { return L10n.text("behavior.press") }
         if !sourceModifiers.isEmpty { return L10n.text("behavior.shortcut") }
         if modifierKey != nil { return L10n.text("behavior.tap") }
         return action.systemAction == nil ? L10n.text("behavior.remap") : L10n.text("behavior.release")
@@ -79,11 +79,11 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
         guard action != .none, action.isValid else { return false }
         if let shortcut { return shortcut.isValid }
         return sourceKeyCode != destinationKeyCode &&
-            (sourceKeyCode == 57 || modifierKey != nil || !ModifierKey.isModifierKeyCode(sourceKeyCode))
+            (sourceKeyCode == CapsLockRemapper.keyCode || modifierKey != nil ||
+             !ModifierKey.isModifierKeyCode(sourceKeyCode))
     }
 
-    // Caps LockのflagsChangedは物理的な解放ではなく、オン／オフの切替を通知する。
-    var supportsPressRelease: Bool { sourceKeyCode != 57 }
+    var supportsPressRelease: Bool { sourceKeyCode != CapsLockRemapper.keyCode }
 
     mutating func setSeparatesPressAndRelease(_ enabled: Bool) {
         guard !enabled || supportsPressRelease else { return }

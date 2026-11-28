@@ -116,7 +116,7 @@ final class KeySender {
         }
         guard SystemKey.from(keyCode: keyCode) == nil else { throw KeySenderError.inputOnlyKey(keyCode) }
 
-        Logger.keySender.info("Sending key code \(keyCode, privacy: .public)")
+        Logger.keySender.info("Sending assigned key event")
         let source = triggeringEvent.flatMap(CGEventSource.init(event:)) ?? fallbackSource
 
         try poster.post(

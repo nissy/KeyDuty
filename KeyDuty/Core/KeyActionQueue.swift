@@ -25,7 +25,7 @@ final class KeyActionQueue {
         self.onError = onError
     }
 
-    func perform(_ action: KeyAction, triggeringEvent: CGEvent, input: Input? = nil) throws {
+    func perform(_ action: KeyAction, triggeringEvent: CGEvent? = nil, input: Input? = nil) throws {
         if action.systemAction != nil || input.flatMap({ inputTasks[$0] }) != nil {
             enqueue(action, input: input)
         } else {

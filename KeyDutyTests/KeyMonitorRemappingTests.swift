@@ -99,6 +99,26 @@ final class KeyMonitorRemappingTests: XCTestCase {
         ])
     }
 
+    func testTapTimeoutReleasesHeldDestinationOnlyOnce() throws {
+        let preferences = Preferences(defaults: defaults)
+        preferences.keyAssignments += [KeyAssignment(sourceKeyCode: 0, destinationKeyCode: 11)]
+        let poster = RecordingEventPoster()
+        let sender = try KeySender(poster: poster, sessionToken: 123, canPostEvents: { true })
+        let monitor = KeyMonitor(
+            preferences: preferences, sender: sender,
+            isSecureInputEnabled: { false }, currentModifierFlags: { [] }
+        )
+        _ = monitor.handle(type: .keyDown, event: try event(0, type: .keyDown))
+
+        let timeout = try event(0, type: .tapDisabledByTimeout)
+        XCTAssertTrue(monitor.handle(type: .tapDisabledByTimeout, event: timeout) === timeout)
+        monitor.stop()
+
+        XCTAssertEqual(poster.requests, [
+            KeyEventRequest(keyCode: 11, isKeyDown: false, userData: 123, preservesModifiers: true)
+        ])
+    }
+
     func testRecordingBypassesBothBehaviorsAndResumesAfterRecording() throws {
         let preferences = Preferences(defaults: defaults)
         preferences.keyAssignments.append(KeyAssignment(sourceKeyCode: 0, destinationKeyCode: 11))

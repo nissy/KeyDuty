@@ -27,6 +27,7 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
     private var executor: ExclusionActionExecutor!
     private var monitor: KeyMonitor!
     private var deviceManager: KeyboardDeviceManager!
+    private var capsLockRemapper: CapsLockRemapper!
 
     override func setUp() async throws {
         suite = "KeyboardExclusionMonitorTests.\(UUID())"
@@ -36,9 +37,16 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
         executor = ExclusionActionExecutor()
         let resolver = KeyboardEventSourceResolver { $0 == 1 ? "included" : "excluded" }
         deviceManager = KeyboardDeviceManager(sourceResolver: resolver)
+        var mappings: [CapsLockRemapper.Mapping] = []
+        let service = CapsLockRemapper.Service(id: 10, deviceID: 1, readMappings: { mappings }, writeMappings: {
+            mappings = $0
+            return true
+        })
+        capsLockRemapper = CapsLockRemapper { _ in [service] }
         monitor = KeyMonitor(
             preferences: preferences, sender: try KeySender(poster: poster, canPostEvents: { true }),
             actionExecutor: executor, keyboardDeviceManager: deviceManager,
+            capsLockRemapper: capsLockRemapper,
             isSecureInputEnabled: { false }, currentModifierFlags: { [] },
             onError: { XCTFail($0.localizedDescription) }
         )
@@ -189,11 +197,12 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
 
     func testCapsLockExclusionPreservesOriginalToggle() throws {
         configure(KeyAssignment(sourceKeyCode: 57, action: .eisu))
+        XCTAssertTrue(capsLockRemapper.update(connected: [1, 2], enabled: [1]))
         let excluded = try event(57, .flagsChanged, sender: 2, flags: .maskAlphaShift)
         XCTAssertTrue(monitor.handle(type: .flagsChanged, event: excluded) === excluded)
+        deviceManager.capsLockPresses.send(KeyboardEventOrigin(senderID: 2, keyboardID: "excluded"))
         XCTAssertTrue(poster.requests.isEmpty)
-        let included = try event(57, .flagsChanged)
-        XCTAssertTrue(monitor.handle(type: .flagsChanged, event: included) === included)
+        deviceManager.capsLockPresses.send(KeyboardEventOrigin(senderID: 1, keyboardID: "included"))
         XCTAssertEqual(poster.requests.map(\.keyCode), [102, 102])
     }
 

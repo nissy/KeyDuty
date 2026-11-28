@@ -149,25 +149,84 @@ final class ExtendedInputTests: XCTestCase {
         XCTAssertTrue(poster.requests.isEmpty)
     }
 
-    func testCapsLockRunsOnEachToggleWithoutDependingOnPhysicalKeyUp() throws {
+    func testCapsLockRunsOnPhysicalPressAndNeverOnQuartzToggle() throws {
         let preferences = Preferences(defaults: defaults)
-        preferences.keyAssignments = [KeyAssignment(sourceKeyCode: 57, destinationKeyCode: 102)]
+        preferences.keyAssignments = [KeyAssignment(sourceKeyCode: 57, action: .eisu)]
         XCTAssertTrue(preferences.keyAssignments[0].isValid)
         let poster = ExtendedInputPoster()
+        let keyboardManager = KeyboardDeviceManager()
+        let keyboard = KeyboardEventOrigin(senderID: 1, keyboardID: "keyboard")
+        var mappings: [CapsLockRemapper.Mapping] = []
+        let service = CapsLockRemapper.Service(id: 2, deviceID: 1, readMappings: { mappings }, writeMappings: {
+            mappings = $0
+            return true
+        })
+        let remapper = CapsLockRemapper { _ in [service] }
+        XCTAssertTrue(remapper.update(connected: [1], enabled: [1]))
+        XCTAssertEqual(mappings, [CapsLockRemapper.disabledMapping])
         var secureInput = false
-        let monitor = KeyMonitor(preferences: preferences,
-                                 sender: try KeySender(poster: poster, canPostEvents: { true }),
-                                 isSecureInputEnabled: { secureInput }, currentModifierFlags: { [] })
-        for flags: CGEventFlags in [.maskAlphaShift, .maskAlphaShift, [], []] {
+        let monitor = KeyMonitor(
+            preferences: preferences, sender: try KeySender(poster: poster, canPostEvents: { true }),
+            keyboardDeviceManager: keyboardManager, capsLockRemapper: remapper,
+            isSecureInputEnabled: { secureInput }, currentModifierFlags: { [] }
+        )
+        for flags: CGEventFlags in [.maskAlphaShift, []] {
             let event = try key(57, .flagsChanged, flags: flags)
             XCTAssertTrue(monitor.handle(type: event.type, event: event) === event)
         }
+        let syntheticPress = try key(57, .keyDown)
+        XCTAssertTrue(monitor.handle(type: syntheticPress.type, event: syntheticPress) === syntheticPress)
+        XCTAssertTrue(poster.requests.isEmpty)
+        keyboardManager.capsLockPresses.send(keyboard)
+        keyboardManager.capsLockPresses.send(keyboard)
         XCTAssertEqual(poster.requests.map(\.keyCode), [102, 102, 102, 102])
+        XCTAssertEqual(poster.requests.map(\.isKeyDown), [true, false, true, false])
         secureInput = true
-        _ = monitor.handle(type: .flagsChanged, event: try key(57, .flagsChanged, flags: .maskAlphaShift))
-        secureInput = false
-        _ = monitor.handle(type: .flagsChanged, event: try key(57, .flagsChanged, flags: .maskAlphaShift))
+        keyboardManager.capsLockPresses.send(keyboard)
         XCTAssertEqual(poster.requests.count, 4)
+        monitor.stop()
+        XCTAssertTrue(mappings.isEmpty)
+    }
+
+    func testCapsLockRemapPreservesOtherMappingsAndRollsBackPartialFailure() {
+        let source = "HIDKeyboardModifierMappingSrc"
+        let destination = "HIDKeyboardModifierMappingDst"
+        let unrelated: CapsLockRemapper.Mapping = [source: 0x70000003A, destination: 0x70000003B]
+        var firstMappings = [unrelated]
+        let first = CapsLockRemapper.Service(id: 10, deviceID: 1, readMappings: { firstMappings }, writeMappings: {
+            firstMappings = $0
+            return true
+        })
+        var secondMappings: [CapsLockRemapper.Mapping] = []
+        var acceptsChanges = false
+        let second = CapsLockRemapper.Service(id: 11, deviceID: 1, readMappings: { secondMappings }, writeMappings: {
+            guard acceptsChanges else { return false }
+            secondMappings = $0
+            return true
+        })
+        let remapper = CapsLockRemapper { _ in [first, second] }
+        XCTAssertFalse(remapper.update(connected: [1], enabled: [1]))
+        XCTAssertTrue(remapper.activeDevices.isEmpty)
+        XCTAssertEqual(firstMappings, [unrelated])
+
+        acceptsChanges = true
+        XCTAssertTrue(remapper.update(connected: [1], enabled: [1]))
+        XCTAssertEqual(remapper.activeDevices, [1])
+        XCTAssertEqual(firstMappings, [unrelated, CapsLockRemapper.disabledMapping])
+        let externalCapsLock: CapsLockRemapper.Mapping = [source: 0x700000039, destination: 0x700000029]
+        secondMappings = [externalCapsLock]
+        XCTAssertTrue(remapper.update(connected: [1], enabled: []))
+        XCTAssertEqual(firstMappings, [unrelated])
+        XCTAssertEqual(secondMappings, [externalCapsLock])
+        XCTAssertFalse(remapper.update(connected: [1], enabled: [1]))
+        XCTAssertEqual(firstMappings, [unrelated])
+        XCTAssertEqual(secondMappings, [externalCapsLock])
+
+        firstMappings.append(CapsLockRemapper.disabledMapping)
+        let restartedRemapper = CapsLockRemapper { _ in [first, second] }
+        XCTAssertTrue(restartedRemapper.update(connected: [1], enabled: []))
+        XCTAssertEqual(firstMappings, [unrelated])
+        XCTAssertEqual(secondMappings, [externalCapsLock])
     }
 
     func testRecordersAcceptSystemKeysAndFnButKeepInputOnlyKeysOutOfDestinations() throws {
