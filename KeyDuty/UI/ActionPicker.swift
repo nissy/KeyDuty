@@ -5,6 +5,8 @@ struct ActionPicker: View {
     let preferences: Preferences
     var isCompact = false
     var allowsNoAction = false
+    var allowsModifierDestination = false
+    var allowsFnDestination = false
     var accessibilityTitle = L10n.text("common.destination")
     @State private var isPresented = false
 
@@ -12,7 +14,7 @@ struct ActionPicker: View {
         switch selection {
         case .none: L10n.text(allowsNoAction ? "common.doNothing" : "action.choose")
         case let .sendKey(code): KeyCatalog.name(for: code)
-        case let .system(action): action.displayName
+        case .fnGlobe, .system: selection.displayName
         }
     }
 
@@ -54,7 +56,9 @@ struct ActionPicker: View {
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(name)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            ActionPickerContent(selection: selection, preferences: preferences, allowsNoAction: allowsNoAction) {
+            ActionPickerContent(selection: selection, preferences: preferences, allowsNoAction: allowsNoAction,
+                                allowsModifierDestination: allowsModifierDestination,
+                                allowsFnDestination: allowsFnDestination) {
                 selection = $0
                 isPresented = false
             }
@@ -66,14 +70,18 @@ private struct ActionPickerContent: View {
     let selection: KeyAction
     let preferences: Preferences
     let allowsNoAction: Bool
+    let allowsModifierDestination: Bool
+    let allowsFnDestination: Bool
     let onSelect: (KeyAction) -> Void
     @State private var showsActions: Bool
 
-    init(selection: KeyAction, preferences: Preferences, allowsNoAction: Bool,
-         onSelect: @escaping (KeyAction) -> Void) {
+    init(selection: KeyAction, preferences: Preferences, allowsNoAction: Bool, allowsModifierDestination: Bool,
+         allowsFnDestination: Bool, onSelect: @escaping (KeyAction) -> Void) {
         self.selection = selection
         self.preferences = preferences
         self.allowsNoAction = allowsNoAction
+        self.allowsModifierDestination = allowsModifierDestination
+        self.allowsFnDestination = allowsFnDestination
         self.onSelect = onSelect
         _showsActions = State(initialValue: selection.systemAction != nil)
     }
@@ -108,9 +116,13 @@ private struct ActionPickerContent: View {
             } else {
                 KeyPickerContent(
                     selection: selectedKeyCode, allowsModifiers: false, preferences: preferences,
+                    includesOutputModifiers: allowsModifierDestination, includesFunctionKey: allowsFnDestination,
                     showsEmptySelection: !allowsNoAction
                 ) { code in
-                    onSelect(code.map { .sendKey(keyCode: $0) } ?? .none)
+                    onSelect(code.map { keyCode in
+                        if allowsFnDestination && keyCode == ModifierKey.function.keyCode { return .fnGlobe }
+                        return .sendKey(keyCode: keyCode)
+                    } ?? .none)
                 }
             }
         }
@@ -119,6 +131,7 @@ private struct ActionPickerContent: View {
 
     private var selectedKeyCode: CGKeyCode? {
         if case let .sendKey(code) = selection { return code }
+        if allowsFnDestination && selection == .fnGlobe { return ModifierKey.function.keyCode }
         return nil
     }
 

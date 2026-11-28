@@ -25,7 +25,7 @@ struct AssignmentKeyboardPicker: View {
         switch action {
         case .none: L10n.text("common.doNothing")
         case let .sendKey(code): KeyCatalog.name(for: code)
-        case let .system(action): action.displayName
+        case .fnGlobe, .system: action.displayName
         }
     }
 

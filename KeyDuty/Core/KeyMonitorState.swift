@@ -67,7 +67,7 @@ struct KeyInputTiming {
 enum KeyMonitorError: LocalizedError {
     case eventTapCreationFailed
     case listenAccessDenied
-    case capsLockRemappingFailed
+    case hidKeyRemappingFailed
 
     var errorDescription: String? {
         switch self {
@@ -75,8 +75,8 @@ enum KeyMonitorError: LocalizedError {
             L10n.text("error.monitor")
         case .listenAccessDenied:
             L10n.text("error.listenRevoked")
-        case .capsLockRemappingFailed:
-            L10n.text("error.capsLockRemapping")
+        case .hidKeyRemappingFailed:
+            L10n.text("error.hidKeyRemapping")
         }
     }
 }

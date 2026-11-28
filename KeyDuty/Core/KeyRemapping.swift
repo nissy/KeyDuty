@@ -20,10 +20,12 @@ struct KeyRemapper {
         let event: CGEvent?
         var action: KeyAction?
         var isPressRelease = false
+        var heldModifier: ModifierKey?
     }
 
     private enum Output {
         case key(CGKeyCode)
+        case modifier(ModifierKey)
         case action(SystemAction)
         case shortcut(KeyboardShortcut, KeyAction)
         case pressRelease(PressReleaseActions)
@@ -85,6 +87,10 @@ struct KeyRemapper {
                            action: shortcuts[shortcut] == action ? action : nil)
         case let .key(destination):
             return try replaceKey(event, source: source, destination: destination)
+        case let .modifier(modifier):
+            let isFirstPress = event.type == .keyDown && pressedKeys[source] == nil
+            pressedKeys[source] = event.type == .keyDown ? output : nil
+            return Result(event: nil, heldModifier: isFirstPress || event.type == .keyUp ? modifier : nil)
         }
     }
 
@@ -145,6 +151,7 @@ struct KeyRemapper {
         }
         if let action = actions[source] { return .action(action) }
         let mapped = mappings[source] ?? source
+        if let modifier = KeyAction.sendKey(keyCode: mapped).heldModifier { return .modifier(modifier) }
         return .key(KeyAction.sendKey(keyCode: mapped).isValid ? mapped : source)
     }
 

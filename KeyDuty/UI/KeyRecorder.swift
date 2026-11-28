@@ -10,13 +10,15 @@ struct KeyRecordingState {
     }
 
     let allowsModifiers: Bool
+    let extraModifierCodes: Set<CGKeyCode>
     var includesSystemKeys = false
     var functionKeyState = FunctionKeyState()
     private var pendingKey: CGKeyCode?
 
-    init(allowsModifiers: Bool, includesSystemKeys: Bool = false) {
+    init(allowsModifiers: Bool, includesSystemKeys: Bool = false, extraModifierCodes: Set<CGKeyCode> = []) {
         self.allowsModifiers = allowsModifiers
         self.includesSystemKeys = includesSystemKeys
+        self.extraModifierCodes = extraModifierCodes
     }
 
     mutating func receive(_ event: NSEvent) -> Result {
@@ -37,7 +39,7 @@ struct KeyRecordingState {
         if input.isKeyDown {
             if code == 53 { return .cancelled }
             guard !input.isRepeat else { return .waiting }
-            let heldModifiers = functionKeyState.modifiers(for: cgEvent)
+            let heldModifiers = functionKeyState.modifiers(for: cgEvent.flags)
             guard heldModifiers.isEmpty else {
                 pendingKey = nil
                 return .message(L10n.text("record.singleOnly"))
@@ -51,7 +53,8 @@ struct KeyRecordingState {
 
     private mutating func receiveModifier(_ event: NSEvent) -> Result {
         let code = event.keyCode
-        guard allowsModifiers, let modifier = ModifierKey.from(keyCode: Int64(code)) else {
+        guard allowsModifiers || extraModifierCodes.contains(code),
+              let modifier = ModifierKey.from(keyCode: Int64(code)) else {
             pendingKey = nil
             return .message(L10n.text("record.modifier"))
         }
@@ -76,11 +79,13 @@ final class KeyRecorder: ObservableObject {
     private var onSelect: ((CGKeyCode) -> Void)?
 
     func start(preferences: Preferences, allowsModifiers: Bool, includesSystemKeys: Bool = false,
+               extraModifierCodes: Set<CGKeyCode> = [],
                onSelect: @escaping (CGKeyCode) -> Void) {
         stop()
         self.preferences = preferences
         self.onSelect = onSelect
-        state = KeyRecordingState(allowsModifiers: allowsModifiers, includesSystemKeys: includesSystemKeys)
+        state = KeyRecordingState(allowsModifiers: allowsModifiers, includesSystemKeys: includesSystemKeys,
+                                  extraModifierCodes: extraModifierCodes)
         state.functionKeyState.isPressed = CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn)
         preferences.isRecordingKey = true
         isRecording = true

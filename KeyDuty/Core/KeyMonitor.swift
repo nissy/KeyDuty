@@ -16,30 +16,37 @@ final class KeyMonitor: NSObject {
         .leftMouseDown,
         .rightMouseDown,
         .otherMouseDown,
+        .leftMouseUp,
+        .rightMouseUp,
+        .otherMouseUp,
+        .leftMouseDragged,
+        .rightMouseDragged,
+        .otherMouseDragged,
         .scrollWheel,
         SystemKeyInput.eventType
     ].reduce(CGEventMask(0)) { result, type in
         result | (CGEventMask(1) << type.rawValue)
     }
 
-    private let preferences: Preferences
+    let preferences: Preferences
     private let sender: KeySender
     private let actionExecutor: any SystemActionExecuting
-    private let keyboardDeviceManager: KeyboardDeviceManager
-    private let capsLockRemapper: CapsLockRemapper
+    let keyboardDeviceManager: KeyboardDeviceManager
+    private let hidKeyRemapper: HIDKeyRemapper
     private let isSecureInputEnabled: () -> Bool
     private let currentModifierFlags: () -> CGEventFlags
     private let now: () -> TimeInterval
-    private let onError: ErrorHandler
+    let onError: ErrorHandler
     private let onStatusChange: StatusHandler
 
-    private var stateMachine = DeviceModifierState()
-    private var keyRemapper = DeviceKeyRemapper()
-    private var functionKeyState = FunctionKeyState()
-    private var hasCapsLockRemappingError = false
+    var stateMachine = DeviceModifierState()
+    var keyRemapper = DeviceKeyRemapper()
+    var modifierRemapper = ModifierKeyRemapper()
+    var functionKeyState = FunctionKeyState()
+    private var hasHIDKeyRemappingError = false
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var startupSuppressedMasks: CGEventFlags = []
+    var startupSuppressedMasks: CGEventFlags = []
     private var healthTimer: Timer?
     private var idleTimer: Timer?
     private var inputTiming = KeyInputTiming()
@@ -51,8 +58,8 @@ final class KeyMonitor: NSObject {
     private var recordingObservation: AnyCancellable?
     private var deviceRemovalObservation: AnyCancellable?
     private var keyPressObservation: AnyCancellable?
-    private var capsLockObservations: Set<AnyCancellable> = []
-    private lazy var actionQueue = KeyActionQueue(
+    private var hidObservations: Set<AnyCancellable> = []
+    lazy var actionQueue = KeyActionQueue(
         sender: sender, executor: actionExecutor, preferences: preferences,
         isSuspended: { [weak self] in self?.isInputSuspended ?? true }, onError: onError
     )
@@ -73,7 +80,7 @@ final class KeyMonitor: NSObject {
         sender: KeySender,
         actionExecutor: any SystemActionExecuting = SystemActionExecutor(),
         keyboardDeviceManager: KeyboardDeviceManager = .shared,
-        capsLockRemapper: CapsLockRemapper = CapsLockRemapper(),
+        hidKeyRemapper: HIDKeyRemapper = HIDKeyRemapper(),
         isSecureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() },
         currentModifierFlags: @escaping () -> CGEventFlags = { CGEventSource.flagsState(.combinedSessionState) },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
@@ -85,7 +92,7 @@ final class KeyMonitor: NSObject {
         self.sender = sender
         self.actionExecutor = actionExecutor
         self.keyboardDeviceManager = keyboardDeviceManager
-        self.capsLockRemapper = capsLockRemapper
+        self.hidKeyRemapper = hidKeyRemapper
         self.isSecureInputEnabled = isSecureInputEnabled
         self.currentModifierFlags = currentModifierFlags
         self.now = now
@@ -97,7 +104,7 @@ final class KeyMonitor: NSObject {
         recordingObservation = preferences.$isRecordingKey.removeDuplicates().dropFirst()
             .sink { [weak self] recording in
                 self?.resetState()
-                self?.refreshCapsLockRemapping(isRecording: recording)
+                self?.refreshHIDKeyRemapping(isRecording: recording)
             }
         keyPressObservation = keyboardDeviceManager.keyPresses.sink { [weak self] deep in
             guard let self, self.preferences.typingSoundEnabled, !self.isInputSuspended else { return }
@@ -107,7 +114,7 @@ final class KeyMonitor: NSObject {
             // 切断した実キーの解放が届かない場合も、変換先の押下状態を残さない。
             self?.resetState(preservingOriginalKeys: false)
         }
-        observeCapsLockRemapping()
+        observeHIDKeyRemapping()
     }
 
     func start() {
@@ -152,7 +159,7 @@ final class KeyMonitor: NSObject {
         Logger.keyMonitor.info("CGEventTap started")
         onStatusChange(true)
         startTimers()
-        refreshCapsLockRemapping()
+        refreshHIDKeyRemapping()
     }
 
     func stop() {
@@ -172,7 +179,7 @@ final class KeyMonitor: NSObject {
             CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
-        refreshCapsLockRemapping()
+        refreshHIDKeyRemapping()
     }
 
     func resetState(preservingOriginalKeys: Bool = true) {
@@ -212,94 +219,7 @@ final class KeyMonitor: NSObject {
             return event
         }
 
-        functionKeyState.update(event)
         return handleInput(type: type, event: event)
-    }
-
-    private func handleInput(type: CGEventType, event: CGEvent) -> CGEvent? {
-        if type == SystemKeyInput.eventType {
-            stateMachine.cancel()
-            return remapKeyEvent(event)
-        }
-
-        switch type {
-        case .flagsChanged:
-            if handleFlagsChanged(event) { return nil }
-        case .keyDown:
-            stateMachine.cancel()
-            return remapKeyEvent(event)
-        case .keyUp:
-            return remapKeyEvent(event)
-        case .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
-            stateMachine.cancel()
-        default:
-            break
-        }
-
-        return event
-    }
-
-    private func remapKeyEvent(_ event: CGEvent) -> CGEvent? {
-        do {
-            let origin = keyboardDeviceManager.origin(for: event)
-            let input = try SystemKeyInput.normalizedEvent(event) ?? event
-            let source = CGKeyCode(exactly: input.getIntegerValueField(.keyboardEventKeycode))
-            if origin.senderID == 0, input.type == .keyUp, let source,
-               keyRemapper.hasKnownPress(source) {
-                // 送信元が欠けた解放を別キーボードへ推測で結び付けず、未解放状態を取り消す。
-                resetState(preservingOriginalKeys: false)
-            }
-            let result = try keyRemapper.remap(
-                input, assignments: preferences.assignments(for: origin.keyboardID), origin: origin,
-                modifiers: functionKeyState.modifiers(for: event)
-            )
-            if let action = result.action {
-                let actionInput = source.flatMap { source in
-                    result.isPressRelease ? KeyActionQueue.Input(senderID: origin.senderID, keyCode: source) : nil
-                }
-                try actionQueue.perform(action, triggeringEvent: event, input: actionInput)
-            }
-            return result.event === input ? event : result.event
-        } catch {
-            releaseRemappedKeys()
-            onError(error)
-            return event
-        }
-    }
-
-    private func handleFlagsChanged(_ event: CGEvent) -> Bool {
-        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        guard let key = ModifierKey.from(keyCode: keyCode) else {
-            stateMachine.cancel()
-            return false
-        }
-
-        if startupSuppressedMasks.contains(key.flagMask) {
-            if !event.flags.contains(key.flagMask) {
-                startupSuppressedMasks.remove(key.flagMask)
-            }
-            return false
-        }
-
-        let origin = keyboardDeviceManager.origin(for: event)
-        if origin.senderID == 0, stateMachine.hasKnownPress(key) {
-            resetState(preservingOriginalKeys: false)
-            return false
-        }
-        let result = stateMachine.handle(
-            key, flags: event.flags, origin: origin, assignments: preferences.assignments(for: origin.keyboardID)
-        )
-        for action in result.actions {
-            do {
-                let actionInput = result.isPressRelease
-                    ? KeyActionQueue.Input(senderID: origin.senderID, keyCode: key.keyCode) : nil
-                try actionQueue.perform(action, triggeringEvent: event, input: actionInput)
-            } catch {
-                Logger.keyMonitor.error("Failed to send action: \(error.localizedDescription, privacy: .public)")
-                onError(error)
-            }
-        }
-        return result.suppressEvent
     }
 
     private func startTimers() {
@@ -339,7 +259,7 @@ final class KeyMonitor: NSObject {
             return
         }
         guard !CGEvent.tapIsEnabled(tap: eventTap) else {
-            refreshCapsLockRemapping()
+            refreshHIDKeyRemapping()
             return
         }
 
@@ -349,7 +269,7 @@ final class KeyMonitor: NSObject {
             Logger.keyMonitor.warning("CGEventTap re-enable failed; recreating")
             recreateEventTap()
         }
-        refreshCapsLockRemapping()
+        refreshHIDKeyRemapping()
     }
 
     @objc
@@ -387,17 +307,26 @@ final class KeyMonitor: NSObject {
             CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
-        refreshCapsLockRemapping()
+        refreshHIDKeyRemapping()
         onStatusChange(false)
     }
 }
 
 extension KeyMonitor {
-    private func releaseRemappedKeys(preservingOriginalKeys: Bool = true) {
+    func releaseRemappedKeys(preservingOriginalKeys: Bool = true) {
         actionQueue.cancel()
         for keyCode in keyRemapper.reset(preservingOriginalKeys: preservingOriginalKeys) {
             do {
                 try sender.release(keyCode: keyCode)
+            } catch {
+                onError(error)
+            }
+        }
+        for (key, flags) in modifierRemapper.reset(
+            rawFlags: currentModifierFlags(), preservingOriginalKeys: preservingOriginalKeys
+        ) {
+            do {
+                try sender.release(modifier: key, flags: flags)
             } catch {
                 onError(error)
             }
@@ -430,29 +359,37 @@ extension KeyMonitor {
         }
     }
 
-    private func observeCapsLockRemapping() {
+    private func observeHIDKeyRemapping() {
         preferences.$keyAssignments.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshCapsLockRemapping() }.store(in: &capsLockObservations)
+            .sink { [weak self] _ in self?.refreshHIDKeyRemapping() }.store(in: &hidObservations)
         keyboardDeviceManager.$devices.dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshCapsLockRemapping() }.store(in: &capsLockObservations)
+            .sink { [weak self] _ in self?.refreshHIDKeyRemapping() }.store(in: &hidObservations)
         keyboardDeviceManager.capsLockPresses
-            .sink { [weak self] origin in self?.handleCapsLockPress(origin) }.store(in: &capsLockObservations)
+            .sink { [weak self] origin in self?.handleCapsLockPress(origin) }.store(in: &hidObservations)
     }
 
     private var capsLockAssignment: KeyAssignment? {
-        preferences.activeAssignments.first { $0.sourceKeyCode == CapsLockRemapper.keyCode }
+        preferences.activeAssignments.first { $0.sourceKeyCode == HIDKeyboardUsage.capsLockKeyCode }
     }
 
-    private func refreshCapsLockRemapping(isRecording: Bool? = nil) {
+    private func refreshHIDKeyRemapping(isRecording: Bool? = nil) {
         let keyboards = keyboardDeviceManager.keyboardOrigins
-        let assignment = isRunning && !(isRecording ?? preferences.isRecordingKey) &&
-            !suspensionState.isSuspended && !isSecureInputEnabled() ? capsLockAssignment : nil
-        let enabled = keyboards.compactMap { origin in
-            assignment?.applies(to: origin.keyboardID) == true ? origin.senderID : nil
+        let canRemap = isRunning && !(isRecording ?? preferences.isRecordingKey) &&
+            !suspensionState.isSuspended && !isSecureInputEnabled()
+        let assignments = canRemap ? preferences.activeAssignments : []
+        var rulesByDevice: [UInt64: HIDKeyRemapper.Rules] = [:]
+        for assignment in assignments {
+            let rules = assignment.hidRules
+            guard !rules.isEmpty else { continue }
+            for keyboard in keyboards where assignment.applies(to: keyboard.keyboardID) {
+                rulesByDevice[keyboard.senderID, default: [:]].merge(rules) { current, _ in current }
+            }
         }
-        let succeeded = capsLockRemapper.update(connected: Set(keyboards.map(\.senderID)), enabled: Set(enabled))
-        if !succeeded && !hasCapsLockRemappingError { onError(KeyMonitorError.capsLockRemappingFailed) }
-        hasCapsLockRemappingError = !succeeded
+        let succeeded = hidKeyRemapper.update(
+            connected: Set(keyboards.map(\.senderID)), rules: rulesByDevice
+        )
+        if !succeeded && !hasHIDKeyRemappingError { onError(KeyMonitorError.hidKeyRemappingFailed) }
+        hasHIDKeyRemappingError = !succeeded
     }
 
     private func recordKeyPress() {
@@ -461,8 +398,10 @@ extension KeyMonitor {
     }
 
     private func handleCapsLockPress(_ origin: KeyboardEventOrigin) {
-        guard capsLockRemapper.activeDevices.contains(origin.senderID), !isInputSuspended,
-              let assignment = capsLockAssignment, assignment.applies(to: origin.keyboardID) else { return }
+        guard hidKeyRemapper.activeRules[origin.senderID]?[HIDKeyboardUsage.capsLock] == 0,
+              !isInputSuspended, let assignment = capsLockAssignment,
+              assignment.hidRules[HIDKeyboardUsage.capsLock] == 0,
+              assignment.applies(to: origin.keyboardID) else { return }
         stateMachine.cancel()
         recordKeyPress()
         do {
@@ -477,6 +416,6 @@ extension KeyMonitor {
         resetState()
         lastKeyPressAt = nil
         hasIdleFired = false
-        refreshCapsLockRemapping()
+        refreshHIDKeyRemapping()
     }
 }

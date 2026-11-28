@@ -48,6 +48,8 @@ struct KeyPickerContent: View {
     let allowsModifiers: Bool
     let preferences: Preferences
     var includesSystemKeys = false
+    var includesOutputModifiers = false
+    var includesFunctionKey = false
     var showsEmptySelection = true
     let onSelect: (CGKeyCode?) -> Void
     @State private var search = ""
@@ -66,7 +68,8 @@ struct KeyPickerContent: View {
                     recorder.stop()
                 } else {
                     recorder.start(preferences: preferences, allowsModifiers: allowsModifiers,
-                                   includesSystemKeys: includesSystemKeys || allowsModifiers) { onSelect($0) }
+                                   includesSystemKeys: includesSystemKeys || allowsModifiers,
+                                   extraModifierCodes: Set(outputModifierKeys.map(\.id))) { onSelect($0) }
                 }
             } label: {
                 Label(recorder.isRecording ? L10n.text("record.cancel") : L10n.text("record.key"),
@@ -140,9 +143,18 @@ struct KeyPickerContent: View {
         }
     }
 
+    private var outputModifierKeys: [KeyCatalog.Key] {
+        KeyCatalog.modifierKeys.filter {
+            $0.id == ModifierKey.function.keyCode ? includesFunctionKey : includesOutputModifiers
+        }
+    }
+
     private var filteredGroups: [KeyCatalog.Group] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
         var groups = allowsModifiers ? KeyCatalog.inputGroups : KeyCatalog.groups
+        if !allowsModifiers && !outputModifierKeys.isEmpty {
+            groups.insert(KeyCatalog.Group(id: "group.modifiers", keys: outputModifierKeys), at: 0)
+        }
         if !allowsModifiers && includesSystemKeys { groups.append(KeyCatalog.systemKeyGroup) }
         if let selection, !groups.flatMap(\.keys).contains(where: { $0.id == selection }) {
             groups.insert(

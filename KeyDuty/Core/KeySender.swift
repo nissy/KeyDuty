@@ -32,12 +32,15 @@ struct KeyEventRequest: Equatable, Sendable {
     let isKeyDown: Bool
     let userData: Int64
     let preservesModifiers: Bool
+    let modifierFlags: CGEventFlags?
 
-    init(keyCode: CGKeyCode, isKeyDown: Bool, userData: Int64, preservesModifiers: Bool = false) {
+    init(keyCode: CGKeyCode, isKeyDown: Bool, userData: Int64, preservesModifiers: Bool = false,
+         modifierFlags: CGEventFlags? = nil) {
         self.keyCode = keyCode
         self.isKeyDown = isKeyDown
         self.userData = userData
         self.preservesModifiers = preservesModifiers
+        self.modifierFlags = modifierFlags
     }
 }
 
@@ -55,7 +58,10 @@ final class CGEventPoster: KeyEventPosting {
             throw KeySenderError.eventCreationFailed
         }
 
-        if !request.preservesModifiers {
+        if let flags = request.modifierFlags {
+            event.type = .flagsChanged
+            event.flags = flags
+        } else if !request.preservesModifiers {
             event.flags = event.flags.subtracting(KeySender.modifierBits)
         }
         event.setIntegerValueField(.eventSourceUserData, value: request.userData)
@@ -101,6 +107,8 @@ final class KeySender {
             return
         case let .sendKey(keyCode):
             try send(keyCode: keyCode, triggeringEvent: triggeringEvent)
+        case .fnGlobe:
+            throw KeySenderError.modifierKeyNotAllowed(ModifierKey.function.keyCode)
         case .system:
             throw KeySenderError.systemActionNotSupported
         }
@@ -150,6 +158,14 @@ final class KeySender {
                 userData: sessionToken,
                 preservesModifiers: true
             ),
+            source: fallbackSource
+        )
+    }
+
+    func release(modifier: ModifierKey, flags: CGEventFlags) throws {
+        guard canPostEvents() else { throw KeySenderError.postAccessDenied }
+        try poster.post(
+            KeyEventRequest(keyCode: modifier.keyCode, isKeyDown: false, userData: sessionToken, modifierFlags: flags),
             source: fallbackSource
         )
     }

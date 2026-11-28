@@ -57,7 +57,7 @@
 "error.inputOnly" = "“%@” can only be used as an input.";
 "error.keyboardInfo" = "Could not retrieve keyboard information (IOHID: %@).";
 "error.listenRevoked" = "Input Monitoring permission was revoked.";
-"error.capsLockRemapping" = "Could not update the Caps Lock remap. Check for key mappings in macOS or other apps.";
+"error.hidKeyRemapping" = "Could not update the HID key remap. Check for key mappings in macOS or other apps.";
 "error.modifierOutput" = "Cannot send modifier key code %@.";
 "error.monitor" = "Could not start monitoring. Check Input Monitoring permission and the system state.";
 "error.postDenied" = "Permission to post keyboard events has not been granted.";
@@ -223,6 +223,8 @@
 "tab.keys" = "Key Settings";
 "unknown" = "Unknown";
 "validation.combination" = "This key combination is not supported.";
+"validation.fnRequiresSingleKey" = "Choose a supported single input key to remap it to Fn / Globe.";
+"validation.modifierRequiresSingleKey" = "Choose a single input key to remap it to a modifier.";
 "validation.duplicate" = "Duplicate input. Change an assignment or turn one off.";
 "validation.emptySplit" = "Choose a destination for press or release.";
 "validation.noSplit" = "This key does not support separate press and release actions.";

@@ -117,12 +117,19 @@ final class KeyAssignmentPreferencesTests: XCTestCase {
         }
     }
 
-    func testFnAndCapsLockAreInputsButModifierDestinationsRemainInvalid() {
+    func testStandardModifierDestinationsRequireASingleInput() {
         for code: CGKeyCode in [57, 63] {
             XCTAssertTrue(KeyAssignment(sourceKeyCode: code, destinationKeyCode: 0).isValid)
             XCTAssertFalse(KeyAssignment(sourceKeyCode: 0, destinationKeyCode: code).isValid)
         }
-        XCTAssertFalse(KeyAssignment(sourceKeyCode: 0, destinationKeyCode: 55).isValid)
+        for modifier in ModifierKey.allCases where modifier != .function {
+            let code = modifier.keyCode
+            let assignment = KeyAssignment(sourceKeyCode: 0, destinationKeyCode: code)
+            XCTAssertTrue(assignment.isValid)
+            XCTAssertFalse(KeyAssignment(sourceKeyCode: code, destinationKeyCode: code).isValid)
+            XCTAssertFalse(KeyAssignment(sourceKeyCode: 0, destinationKeyCode: code, sourceModifiers: .shift).isValid)
+            XCTAssertFalse(PressReleaseActions(onPress: assignment.action).isValid)
+        }
         XCTAssertTrue(KeyAssignment(sourceKeyCode: 55, destinationKeyCode: 0).isValid)
         XCTAssertFalse(KeyAssignment().isValid)
     }

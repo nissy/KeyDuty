@@ -57,7 +57,7 @@
 "error.inputOnly" = "「%@」は入力専用です。";
 "error.keyboardInfo" = "キーボード情報を取得できません（IOHID: %@）。";
 "error.listenRevoked" = "入力監視の権限が取り消されました。";
-"error.capsLockRemapping" = "Caps Lockの置き換えを更新できませんでした。macOSやほかのアプリのキー割り当てを確認してください。";
+"error.hidKeyRemapping" = "キーのHID置き換えを更新できませんでした。macOSやほかのアプリのキー割り当てを確認してください。";
 "error.modifierOutput" = "修飾キーのキーコード（%@）は送信できません。";
 "error.monitor" = "イベント監視を開始できませんでした。入力監視の権限またはシステム状態を確認してください。";
 "error.postDenied" = "キーイベントを送信する権限がありません。";
@@ -87,7 +87,7 @@
 "help.modifier" = "単独で押して離すと実行します。同じキーボードの割り当て済み修飾キー同士では、後から押した側を1回実行します（Fnを除く）。通常キーやマウスとの併用では単押しを抑止します。";
 "help.modifierTitle" = "修飾キーの単押し";
 "help.remap" = "押している間、割り当て先のキーとして入力します。";
-"help.remapTitle" = "通常キーの置き換え";
+"help.remapTitle" = "キーの置き換え";
 "help.shortcut" = "入力キーを離したときに1回実行します。";
 "help.shortcutTitle" = "アクション・組み合わせ";
 "help.split" = "各行の「…」から切り替えます。押したとき・離したときに、それぞれキーやアクションを1回実行します。片側を「何もしない」にもできます。単押し判定・あと勝ちは適用しません。";
@@ -223,6 +223,8 @@
 "tab.keys" = "キー設定";
 "unknown" = "不明";
 "validation.combination" = "このキーの組み合わせは設定できません。";
+"validation.fnRequiresSingleKey" = "Fn / 地球儀には、対応する単独キーを入力に選んでください。";
+"validation.modifierRequiresSingleKey" = "修飾キーを割り当て先にするには、入力に単独キーを選んでください。";
 "validation.duplicate" = "入力が重複しています。変更するか、片方を無効にしてください。";
 "validation.emptySplit" = "押したときか離したときの割り当て先を選んでください。";
 "validation.noSplit" = "このキーは押す・離すに分けられません。";

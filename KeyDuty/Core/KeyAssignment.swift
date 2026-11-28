@@ -64,7 +64,9 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
     var behaviorName: String {
         guard sourceKeyCode != nil else { return L10n.text("common.unset") }
         if separatesPressAndRelease { return L10n.text("behavior.split") }
-        if sourceKeyCode == CapsLockRemapper.keyCode { return L10n.text("behavior.press") }
+        if action == .fnGlobe { return L10n.text("behavior.remap") }
+        if action.heldModifier != nil { return L10n.text("behavior.remap") }
+        if sourceKeyCode == HIDKeyboardUsage.capsLockKeyCode { return L10n.text("behavior.press") }
         if !sourceModifiers.isEmpty { return L10n.text("behavior.shortcut") }
         if modifierKey != nil { return L10n.text("behavior.tap") }
         return action.systemAction == nil ? L10n.text("behavior.remap") : L10n.text("behavior.release")
@@ -76,19 +78,41 @@ struct KeyAssignment: Codable, Equatable, Identifiable, Sendable {
             guard supportsPressRelease, pressReleaseActions.isValid else { return false }
             return shortcut?.isValid ?? true
         }
+        if action == .fnGlobe { return supportsFnDestination }
+        if action.heldModifier != nil { return supportsModifierDestination && sourceKeyCode != destinationKeyCode }
         guard action != .none, action.isValid else { return false }
         if let shortcut { return shortcut.isValid }
         return sourceKeyCode != destinationKeyCode &&
-            (sourceKeyCode == CapsLockRemapper.keyCode || modifierKey != nil ||
+            (sourceKeyCode == HIDKeyboardUsage.capsLockKeyCode || modifierKey != nil ||
              !ModifierKey.isModifierKeyCode(sourceKeyCode))
     }
 
-    var supportsPressRelease: Bool { sourceKeyCode != CapsLockRemapper.keyCode }
+    var supportsPressRelease: Bool { sourceKeyCode != HIDKeyboardUsage.capsLockKeyCode }
+
+    var supportsModifierDestination: Bool {
+        sourceModifiers.isEmpty && !separatesPressAndRelease
+    }
+
+    var supportsFnDestination: Bool {
+        guard supportsModifierDestination else { return false }
+        return sourceKeyCode.map { !HIDKeyboardUsage.sources(for: $0).isEmpty } ?? true
+    }
+
+    var hidRules: HIDKeyRemapper.Rules {
+        guard let sourceKeyCode else { return [:] }
+        if action == .fnGlobe && supportsFnDestination {
+            return Dictionary(uniqueKeysWithValues: HIDKeyboardUsage.sources(for: sourceKeyCode).map {
+                ($0, ModifierKey.function.hidUsage)
+            })
+        }
+        guard sourceKeyCode == HIDKeyboardUsage.capsLockKeyCode else { return [:] }
+        return [HIDKeyboardUsage.capsLock: action.heldModifier?.hidUsage ?? 0]
+    }
 
     mutating func setSeparatesPressAndRelease(_ enabled: Bool) {
         guard !enabled || supportsPressRelease else { return }
         if enabled, !hasConfiguredPressReleaseActions {
-            if pressReleaseActions.isEmpty {
+            if pressReleaseActions.isEmpty, action.heldModifier == nil, action != .fnGlobe {
                 if modifierKey == nil, sourceModifiers.isEmpty, action.systemAction == nil {
                     pressReleaseActions.onPress = action
                 } else {

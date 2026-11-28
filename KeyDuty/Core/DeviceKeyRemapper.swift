@@ -20,7 +20,7 @@ struct DeviceKeyRemapper {
         var actions: [CGKeyCode: SystemAction] = [:]
         var shortcuts: [KeyboardShortcut: KeyAction] = [:]
         var pressReleaseActions: [KeyboardShortcut: PressReleaseActions] = [:]
-        for assignment in assignments where assignment.sourceKeyCode != CapsLockRemapper.keyCode {
+        for assignment in assignments where assignment.sourceKeyCode != HIDKeyboardUsage.capsLockKeyCode {
             if assignment.separatesPressAndRelease, assignment.modifierKey == nil,
                assignment.supportsPressRelease, let source = assignment.sourceKeyCode {
                 let input = KeyboardShortcut(keyCode: source, modifiers: assignment.sourceModifiers)

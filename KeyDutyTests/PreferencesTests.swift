@@ -140,7 +140,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(afterDeletion.activeKeyRemappings.isEmpty)
     }
 
-    func testIncompleteDisabledIdentityAndModifierMappingsDoNotRemapOrdinaryKeys() {
+    func testOnlyValidEnabledOrdinaryInputsAreIncludedInKeyRemappings() {
         let (defaults, suiteName) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let preferences = Preferences(defaults: defaults)
@@ -152,7 +152,8 @@ final class PreferencesTests: XCTestCase {
             KeyAssignment(sourceKeyCode: 55, destinationKeyCode: 53),
             KeyAssignment(sourceKeyCode: 53, destinationKeyCode: 56)
         ]
-        XCTAssertTrue(preferences.activeKeyRemappings.isEmpty)
+        XCTAssertEqual(preferences.activeKeyRemappings, [53: 56])
+        XCTAssertEqual(Preferences(defaults: defaults).activeKeyRemappings, [53: 56])
     }
 
     func testDuplicateSourcesAreInactiveUntilConflictIsDisabled() {

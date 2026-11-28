@@ -104,12 +104,13 @@ final class KeyRemapperTests: XCTestCase {
         XCTAssertTrue(remapper.reset().isEmpty)
     }
 
-    func testModifierKeysCannotBeRemappedInEitherDirection() throws {
+    func testOrdinaryInputReportsHeldModifierAndModifierEventsAreHandledSeparately() throws {
         var remapper = KeyRemapper()
         let modifier = try XCTUnwrap(remapper.remap(event(55), mappings: [55: 11]).event)
-        let ordinary = try XCTUnwrap(remapper.remap(event(0), mappings: [0: 55]).event)
+        let ordinary = try remapper.remap(event(0), mappings: [0: 55])
         XCTAssertEqual(modifier.getIntegerValueField(.keyboardEventKeycode), 55)
-        XCTAssertEqual(ordinary.getIntegerValueField(.keyboardEventKeycode), 0)
+        XCTAssertNil(ordinary.event)
+        XCTAssertEqual(ordinary.heldModifier, .leftCommand)
     }
 
     func testReplacingKeyRemovesOriginalExplicitUnicodeText() throws {

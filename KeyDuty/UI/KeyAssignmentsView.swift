@@ -200,7 +200,9 @@ private struct KeyAssignmentRow: View {
                 eventDestination(L10n.text("assignments.release"), selection: $assignment.pressReleaseActions.onRelease)
             }
         } else {
-            ActionPicker(selection: $assignment.action, preferences: preferences, isCompact: true)
+            ActionPicker(selection: $assignment.action, preferences: preferences, isCompact: true,
+                         allowsModifierDestination: assignment.supportsModifierDestination,
+                         allowsFnDestination: assignment.supportsFnDestination)
         }
     }
 
@@ -226,6 +228,12 @@ private struct KeyAssignmentRow: View {
             return assignment.isValid ? nil : L10n.text("validation.combination")
         }
         guard let source = assignment.sourceKeyCode, assignment.action != .none else { return nil }
+        if assignment.action == .fnGlobe && !assignment.supportsFnDestination {
+            return L10n.text("validation.fnRequiresSingleKey")
+        }
+        if assignment.action.heldModifier != nil && !assignment.supportsModifierDestination {
+            return L10n.text("validation.modifierRequiresSingleKey")
+        }
         if assignment.sourceModifiers.isEmpty && source == assignment.destinationKeyCode {
             return L10n.text("validation.sameKey")
         }
