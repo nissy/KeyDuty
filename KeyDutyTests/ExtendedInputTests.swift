@@ -247,9 +247,10 @@ final class ExtendedInputTests: XCTestCase {
         })
         var secondMappings: [HIDKeyRemapper.Mapping] = []
         var acceptsChanges = false
+        var storesChanges = false
         let second = HIDKeyRemapper.Service(deviceID: 1, readMappings: { secondMappings }, writeMappings: {
             guard acceptsChanges else { return false }
-            secondMappings = $0
+            if storesChanges { secondMappings = $0 }
             return true
         })
         let remapper = HIDKeyRemapper { _ in [first, second] }
@@ -258,6 +259,12 @@ final class ExtendedInputTests: XCTestCase {
         XCTAssertEqual(firstMappings, [unrelated])
 
         acceptsChanges = true
+        XCTAssertFalse(remapper.update(connected: [1], rules: [1: [HIDKeyboardUsage.capsLock: 0]]))
+        XCTAssertTrue(remapper.activeRules.isEmpty)
+        XCTAssertEqual(firstMappings, [unrelated])
+        XCTAssertTrue(secondMappings.isEmpty)
+
+        storesChanges = true
         XCTAssertTrue(remapper.update(connected: [1], rules: [1: [HIDKeyboardUsage.capsLock: 0]]))
         XCTAssertEqual(remapper.activeRules, [1: [HIDKeyboardUsage.capsLock: 0]])
         XCTAssertEqual(firstMappings, [unrelated, HIDKeyRemapper.mapping(from: HIDKeyboardUsage.capsLock, to: 0)])

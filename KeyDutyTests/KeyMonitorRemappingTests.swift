@@ -1,4 +1,5 @@
 import CoreGraphics
+import IOKit.hidsystem
 import XCTest
 @testable import KeyDuty
 
@@ -250,6 +251,40 @@ final class KeyMonitorRemappingTests: XCTestCase {
         XCTAssertEqual(poster.requests, [
             KeyEventRequest(keyCode: 55, isKeyDown: false, userData: 123, modifierFlags: .maskAlternate)
         ])
+    }
+
+    func testPhysicalAndRemappedRightShiftStayHeldUntilBothAreReleased() throws {
+        let preferences = Preferences(defaults: defaults)
+        let rightShift = ModifierKey.rightShift.keyCode
+        preferences.keyAssignments = [KeyAssignment(sourceKeyCode: 0, destinationKeyCode: rightShift)]
+        let rightShiftFlags = CGEventFlags.maskShift.union(CGEventFlags(rawValue: UInt64(NX_DEVICERSHIFTKEYMASK)))
+
+        for physicalReleasesFirst in [true, false] {
+            let monitor = KeyMonitor(
+                preferences: preferences, sender: try KeySender(canPostEvents: { false }),
+                keyboardDeviceManager: KeyboardDeviceManager(), hidKeyRemapper: HIDKeyRemapper { _ in [] },
+                isSecureInputEnabled: { false }, currentModifierFlags: { [] }
+            )
+            defer { monitor.stop() }
+            let mappedDown = try XCTUnwrap(monitor.handle(type: .keyDown, event: event(0, type: .keyDown)))
+            XCTAssertEqual(mappedDown.type, .flagsChanged)
+            XCTAssertEqual(mappedDown.flags, rightShiftFlags)
+            let physicalDown = try event(rightShift, type: .flagsChanged, flags: rightShiftFlags)
+            XCTAssertNil(monitor.handle(type: .flagsChanged, event: physicalDown))
+
+            let physicalUp = try event(rightShift, type: .flagsChanged)
+            let mappedUp = try event(0, type: .keyUp, flags: physicalReleasesFirst ? [] : rightShiftFlags)
+            let firstUp = physicalReleasesFirst ? physicalUp : mappedUp
+            let lastUp = physicalReleasesFirst ? mappedUp : physicalUp
+            XCTAssertNil(monitor.handle(type: firstUp.type, event: firstUp))
+            let letter = try event(8, type: .keyDown, flags: physicalReleasesFirst ? [] : rightShiftFlags)
+            XCTAssertEqual(monitor.handle(type: .keyDown, event: letter)?.flags, rightShiftFlags)
+            let finalShift = try XCTUnwrap(monitor.handle(type: lastUp.type, event: lastUp))
+            XCTAssertEqual(finalShift.type, .flagsChanged)
+            XCTAssertEqual(finalShift.getIntegerValueField(.keyboardEventKeycode), Int64(rightShift))
+            XCTAssertEqual(finalShift.flags, [])
+            XCTAssertEqual(monitor.handle(type: .keyUp, event: try event(8, type: .keyUp))?.flags, [])
+        }
     }
 
     func testSplitModifierUsesItsConfiguredActionsEvenWithASavedHeldRemapping() throws {
