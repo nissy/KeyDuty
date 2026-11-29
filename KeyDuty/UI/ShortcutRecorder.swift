@@ -17,7 +17,7 @@ struct ShortcutRecordingState {
         functionKeyState.update(cgEvent)
         guard let input = RecordedKeyPress(event) else { return .waiting }
         if input.isKeyDown {
-            let modifiers = functionKeyState.modifiers(for: cgEvent)
+            let modifiers = functionKeyState.modifiers(for: cgEvent.flags)
             if input.keyCode == 53 && modifiers.isEmpty { return .cancelled }
             guard !input.isRepeat else { return .waiting }
             let shortcut = KeyboardShortcut(keyCode: input.keyCode, modifiers: modifiers)

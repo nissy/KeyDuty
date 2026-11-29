@@ -2,8 +2,10 @@
 
 "action.choose" = "キー／アクションを選択";
 "action.displayOff" = "画面をオフにする";
+"action.list" = "アクション一覧";
 "action.lock" = "画面をロックする";
 "action.mediaHelp" = "メディア操作は、macOSが選ぶ現在・直前の再生アプリが対象です。再生と一時停止はそれぞれ専用の操作です。";
+"action.openURI" = "URLスキームを開く";
 "action.pause" = "メディアを一時停止する";
 "action.play" = "メディアを再生する";
 "action.screensaver" = "スクリーンセーバを開始する";
@@ -15,7 +17,10 @@
 "action.short.sleep" = "スリープ";
 "action.sleep" = "Macをスリープさせる";
 "action.type" = "割り当ての種類";
-"assignments.capsLockSplitHelp" = "Caps Lockは切替を通知するため、押す・離すには分けられません。";
+"action.uri" = "URLスキーム";
+"action.uriApply" = "適用";
+"action.uriName" = "表示名（任意）";
+"assignments.capsLockSplitHelp" = "Caps Lockの割り当ては、押したときに1回実行されます。";
 "assignments.count" = "%ld件";
 "assignments.delete" = "この割り当てを削除";
 "assignments.dismissError" = "エラーを閉じる";
@@ -36,9 +41,10 @@
 "behavior.shortcut" = "ショートカット";
 "behavior.split" = "押す・離す";
 "behavior.tap" = "単押し";
-"behavior.toggle" = "切替時に実行";
+"behavior.press" = "押して実行";
 "common.action" = "アクション";
 "common.add" = "追加";
+"common.cancel" = "キャンセル";
 "common.all" = "すべて";
 "common.destination" = "割り当て先";
 "common.done" = "完了";
@@ -55,10 +61,13 @@
 "error.eventSource" = "キーイベントソースを作成できませんでした。";
 "error.identifyPermission" = "キーボードの識別には入力監視の許可が必要です。";
 "error.inputOnly" = "「%@」は入力専用です。";
+"error.invalidURI" = "スキームを含むURLを入力してください。";
 "error.keyboardInfo" = "キーボード情報を取得できません（IOHID: %@）。";
 "error.listenRevoked" = "入力監視の権限が取り消されました。";
+"error.hidKeyRemapping" = "キーのHID置き換えを更新できませんでした。macOSやほかのアプリのキー割り当てを確認してください。";
 "error.modifierOutput" = "修飾キーのキーコード（%@）は送信できません。";
 "error.monitor" = "イベント監視を開始できませんでした。入力監視の権限またはシステム状態を確認してください。";
+"error.openURI" = "URLを開けませんでした。";
 "error.postDenied" = "キーイベントを送信する権限がありません。";
 "error.sleep" = "スリープ要求が失敗しました（エラーコード: %@）。";
 "error.systemAsKey" = "システムアクションはキーとして送信できません。";
@@ -79,14 +88,14 @@
 "group.symbols" = "数字・記号（US / JIS配列）";
 "group.system" = "メディア・システムキー（入力専用）";
 "help.cancel" = "分けた設定は解放まで保持します。画面ロック・スリープ・監視停止・キーの記録・キーボード切断時は、待機中の動作を取り消します。";
-"help.capsLock" = "Caps Lockはオン／オフの切替時に実行し、本来の動作も残ります。押す・離すには分けられません。";
+"help.capsLock" = "Caps Lockに割り当てると、本来のオン／オフ切り替えを抑止し、押したときに割り当てを1回実行します。";
 "help.intro" = "「追加」を押し、入力と割り当て先を選びます。入力にはキー1つや修飾キーとの組み合わせ、割り当て先にはキーやMacのアクションを指定できます。";
 "help.keyboards" = "各行のキーボードアイコンから除外対象を選びます。数字は除外した機種の数です。";
 "help.keyboardsTitle" = "適用するキーボード";
 "help.modifier" = "単独で押して離すと実行します。同じキーボードの割り当て済み修飾キー同士では、後から押した側を1回実行します（Fnを除く）。通常キーやマウスとの併用では単押しを抑止します。";
 "help.modifierTitle" = "修飾キーの単押し";
 "help.remap" = "押している間、割り当て先のキーとして入力します。";
-"help.remapTitle" = "通常キーの置き換え";
+"help.remapTitle" = "キーの置き換え";
 "help.shortcut" = "入力キーを離したときに1回実行します。";
 "help.shortcutTitle" = "アクション・組み合わせ";
 "help.split" = "各行の「…」から切り替えます。押したとき・離したときに、それぞれキーやアクションを1回実行します。片側を「何もしない」にもできます。単押し判定・あと勝ちは適用しません。";
@@ -99,7 +108,7 @@
 "idle.seconds" = "秒";
 "idle.stepperHelp" = "5〜300秒。長押しで連続して変更できます。";
 "input.apply" = "設定する";
-"input.capsLockHelp" = "Caps Lockの切替時に実行します。本来のCaps Lockの動作も残ります。";
+"input.capsLockHelp" = "Caps Lockを押すと、オン／オフを切り替えずに割り当てを実行します。";
 "input.choose" = "入力を選択";
 "input.help" = "入力キーや組み合わせを選択";
 "input.key" = "入力キー";
@@ -190,7 +199,7 @@
 "keyPicker.choose" = "キーを選択";
 "keyPicker.clear" = "未選択に戻す";
 "keyPicker.empty" = "一致するキーがありません。";
-"keyPicker.inputHelp" = "FnやメディアキーはMacに入力を通知する機種で使えます。Caps Lockは切替時に実行し、元の動作も残ります。";
+"keyPicker.inputHelp" = "FnやメディアキーはMacに入力を通知する機種で使えます。Caps Lockは押したときに割り当てを実行します。";
 "keyPicker.outputHelp" = "記号はUS/JIS配列の名称を併記しています。配列が異なる場合は「キーを押して指定」で確認できます。";
 "keyPicker.search" = "キー名で検索";
 "list.separator" = "、";
@@ -222,6 +231,8 @@
 "tab.keys" = "キー設定";
 "unknown" = "不明";
 "validation.combination" = "このキーの組み合わせは設定できません。";
+"validation.fnRequiresSingleKey" = "Fn / 地球儀には、対応する単独キーを入力に選んでください。";
+"validation.modifierRequiresSingleKey" = "修飾キーを割り当て先にするには、入力に単独キーを選んでください。";
 "validation.duplicate" = "入力が重複しています。変更するか、片方を無効にしてください。";
 "validation.emptySplit" = "押したときか離したときの割り当て先を選んでください。";
 "validation.noSplit" = "このキーは押す・離すに分けられません。";

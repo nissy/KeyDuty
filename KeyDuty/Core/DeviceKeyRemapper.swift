@@ -17,10 +17,10 @@ struct DeviceKeyRemapper {
         _ event: CGEvent, assignments: [KeyAssignment], origin: KeyboardEventOrigin, modifiers: ShortcutModifiers
     ) throws -> KeyRemapper.Result {
         var mappings: [CGKeyCode: CGKeyCode] = [:]
-        var actions: [CGKeyCode: SystemAction] = [:]
+        var actions: [CGKeyCode: KeyAction] = [:]
         var shortcuts: [KeyboardShortcut: KeyAction] = [:]
         var pressReleaseActions: [KeyboardShortcut: PressReleaseActions] = [:]
-        for assignment in assignments {
+        for assignment in assignments where assignment.sourceKeyCode != HIDKeyboardUsage.capsLockKeyCode {
             if assignment.separatesPressAndRelease, assignment.modifierKey == nil,
                assignment.supportsPressRelease, let source = assignment.sourceKeyCode {
                 let input = KeyboardShortcut(keyCode: source, modifiers: assignment.sourceModifiers)
@@ -30,7 +30,7 @@ struct DeviceKeyRemapper {
             } else if !assignment.separatesPressAndRelease,
                       assignment.modifierKey == nil, let source = assignment.sourceKeyCode {
                 mappings[source] = assignment.destinationKeyCode
-                actions[source] = assignment.action.systemAction
+                actions[source] = assignment.action.usesActionQueue ? assignment.action : nil
             }
         }
         // 同じキーを別のキーボードでも押した場合に、押下・解放を混同しない。

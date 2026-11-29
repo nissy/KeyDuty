@@ -2,8 +2,10 @@
 
 "action.choose" = "Choose key or action";
 "action.displayOff" = "Turn off display";
+"action.list" = "Actions";
 "action.lock" = "Lock screen";
 "action.mediaHelp" = "Media commands target the current or most recent playback app chosen by macOS. Play and pause are separate commands.";
+"action.openURI" = "Open URL Scheme";
 "action.pause" = "Pause media";
 "action.play" = "Play media";
 "action.screensaver" = "Start screen saver";
@@ -15,7 +17,10 @@
 "action.short.sleep" = "Sleep";
 "action.sleep" = "Put Mac to sleep";
 "action.type" = "Destination type";
-"assignments.capsLockSplitHelp" = "Caps Lock reports toggle changes, so press and release cannot be separated.";
+"action.uri" = "URL Scheme";
+"action.uriApply" = "Apply";
+"action.uriName" = "Display name (optional)";
+"assignments.capsLockSplitHelp" = "The Caps Lock assignment runs once when you press the key.";
 "assignments.count" = "Assignments: %ld";
 "assignments.delete" = "Delete assignment";
 "assignments.dismissError" = "Dismiss error";
@@ -36,9 +41,10 @@
 "behavior.shortcut" = "Shortcut";
 "behavior.split" = "Press / release";
 "behavior.tap" = "Single tap";
-"behavior.toggle" = "On toggle";
+"behavior.press" = "On press";
 "common.action" = "Action";
 "common.add" = "Add";
+"common.cancel" = "Cancel";
 "common.all" = "All";
 "common.destination" = "Destination";
 "common.done" = "Done";
@@ -55,10 +61,13 @@
 "error.eventSource" = "Could not create a keyboard event source.";
 "error.identifyPermission" = "Input Monitoring permission is required to identify keyboards.";
 "error.inputOnly" = "“%@” can only be used as an input.";
+"error.invalidURI" = "Enter a URL that includes a scheme.";
 "error.keyboardInfo" = "Could not retrieve keyboard information (IOHID: %@).";
 "error.listenRevoked" = "Input Monitoring permission was revoked.";
+"error.hidKeyRemapping" = "Could not update the HID key remap. Check for key mappings in macOS or other apps.";
 "error.modifierOutput" = "Cannot send modifier key code %@.";
 "error.monitor" = "Could not start monitoring. Check Input Monitoring permission and the system state.";
+"error.openURI" = "Could not open the URL.";
 "error.postDenied" = "Permission to post keyboard events has not been granted.";
 "error.sleep" = "Sleep request failed (error code: %@).";
 "error.systemAsKey" = "System actions cannot be sent as keys.";
@@ -79,7 +88,7 @@
 "group.symbols" = "Numbers and symbols (US / JIS)";
 "group.system" = "Media and system keys (input only)";
 "help.cancel" = "Split settings are kept until release. Pending actions are canceled on screen lock, sleep, monitoring stop, key recording, or keyboard disconnection.";
-"help.capsLock" = "Caps Lock runs on each toggle and keeps its normal behavior. Press and release cannot be separated.";
+"help.capsLock" = "Assigning Caps Lock disables its toggle and runs the assignment once per press.";
 "help.intro" = "Click Add and choose an input and destination. Inputs can be single keys or shortcuts; destinations can be keys or Mac actions.";
 "help.keyboards" = "Use each row’s keyboard icon to choose exclusions. The number shows how many keyboard models are excluded.";
 "help.keyboardsTitle" = "Keyboard exclusions";
@@ -99,7 +108,7 @@
 "idle.seconds" = "seconds";
 "idle.stepperHelp" = "5–300 seconds. Press and hold to adjust continuously.";
 "input.apply" = "Apply";
-"input.capsLockHelp" = "Runs when Caps Lock toggles. Its normal behavior is preserved.";
+"input.capsLockHelp" = "Pressing Caps Lock runs the assignment and leaves the Caps Lock state unchanged.";
 "input.choose" = "Choose input";
 "input.help" = "Choose a key or shortcut";
 "input.key" = "Input key";
@@ -190,7 +199,7 @@
 "keyPicker.choose" = "Choose key";
 "keyPicker.clear" = "Clear selection";
 "keyPicker.empty" = "No matching keys.";
-"keyPicker.inputHelp" = "Fn and media keys work on keyboards that report them to macOS. Caps Lock runs on toggle and keeps its normal behavior.";
+"keyPicker.inputHelp" = "Fn and media keys work on keyboards that report them to macOS. Caps Lock assignments run on press.";
 "keyPicker.outputHelp" = "Symbols show US/JIS layout names. For other layouts, use Record key to check the input.";
 "keyPicker.search" = "Search keys";
 "list.separator" = ", ";
@@ -222,6 +231,8 @@
 "tab.keys" = "Key Settings";
 "unknown" = "Unknown";
 "validation.combination" = "This key combination is not supported.";
+"validation.fnRequiresSingleKey" = "Choose a supported single input key to remap it to Fn / Globe.";
+"validation.modifierRequiresSingleKey" = "Choose a single input key to remap it to a modifier.";
 "validation.duplicate" = "Duplicate input. Change an assignment or turn one off.";
 "validation.emptySplit" = "Choose a destination for press or release.";
 "validation.noSplit" = "This key does not support separate press and release actions.";

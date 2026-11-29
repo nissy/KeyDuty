@@ -47,8 +47,8 @@ struct FunctionKeyState {
         }
     }
 
-    func modifiers(for event: CGEvent) -> ShortcutModifiers {
-        var modifiers = ShortcutModifiers(flags: event.flags)
+    func modifiers(for flags: CGEventFlags) -> ShortcutModifiers {
+        var modifiers = ShortcutModifiers(flags: flags)
         modifiers.remove(.function)
         if isPressed { modifiers.insert(.function) }
         return modifiers

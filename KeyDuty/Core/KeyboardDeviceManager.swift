@@ -26,6 +26,9 @@ final class KeyboardDeviceManager: ObservableObject {
     var errorMessage: String? { errorMessageProvider?() }
     let removals = PassthroughSubject<Void, Never>()
     let keyPresses = PassthroughSubject<Bool, Never>()
+    let capsLockPresses = PassthroughSubject<KeyboardEventOrigin, Never>()
+    private var deviceOrigins: [ObjectIdentifier: KeyboardEventOrigin] = [:]
+    var keyboardOrigins: [KeyboardEventOrigin] { Array(deviceOrigins.values) }
 
     private struct HeldKey: Hashable {
         let deviceID: ObjectIdentifier
@@ -90,6 +93,7 @@ final class KeyboardDeviceManager: ObservableObject {
         )
         IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         isStarted = false
+        deviceOrigins = [:]
         devices = []
         heldKeys.removeAll()
         commandReleaseTimes.removeAll()
@@ -98,19 +102,28 @@ final class KeyboardDeviceManager: ObservableObject {
 
     func refresh() {
         guard let deviceSet = IOHIDManagerCopyDevices(manager) as NSSet? else {
+            deviceOrigins = [:]
             devices = []
             resetInputState()
             return
         }
 
-        let connected: [KeyboardDevice] = deviceSet.compactMap { object in
-            guard CFGetTypeID(object as CFTypeRef) == IOHIDDeviceGetTypeID() else { return nil }
+        var origins: [ObjectIdentifier: KeyboardEventOrigin] = [:]
+        var uniqueDevices: [String: KeyboardDevice] = [:]
+        for object in deviceSet {
+            guard CFGetTypeID(object as CFTypeRef) == IOHIDDeviceGetTypeID() else { continue }
             let device = unsafeDowncast(object as AnyObject, to: IOHIDDevice.self)
-            return descriptor(for: device)
+            let descriptor = descriptor(for: device)
+            if let descriptor { uniqueDevices[descriptor.id] = descriptor }
+            var registryID: UInt64 = 0
+            if IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(device), &registryID) == KERN_SUCCESS {
+                origins[ObjectIdentifier(device)] = KeyboardEventOrigin(
+                    senderID: registryID, keyboardID: descriptor?.id
+                )
+            }
         }
 
-        var uniqueDevices: [String: KeyboardDevice] = [:]
-        for descriptor in connected { uniqueDevices[descriptor.id] = descriptor }
+        deviceOrigins = origins
         devices = uniqueDevices.values.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
@@ -149,6 +162,9 @@ final class KeyboardDeviceManager: ObservableObject {
         let deep = isKeyboardKey && [kHIDUsage_KeyboardReturnOrEnter, kHIDUsage_KeyboardSpacebar,
                                      kHIDUsage_KeypadEnter].contains(usage)
         keyPresses.send(deep)
+        if isKeyboardKey, usage == kHIDUsage_KeyboardCapsLock, let origin = deviceOrigins[deviceID] {
+            capsLockPresses.send(origin)
+        }
     }
 
     private static func languageUsage(for commandUsage: Int) -> Int? {

@@ -93,9 +93,12 @@ enum KeyCatalog {
         id: "group.system", keys: SystemKey.allCases.map(\.catalogKey)
     )
 
-    static let inputGroups = [Group(id: "group.modifiers", keys: ModifierKey.allCases.map {
+    static let modifierKeys = ModifierKey.allCases.map {
         Key($0.keyCode, $0.localizationKey, aliases: $0 == .function ? ["Function", "地球儀", "Globe"] : [])
-    }), Group(id: "group.lock", keys: [Key(57, "Caps Lock", aliases: ["CapsLock", "キャプスロック"])])] +
+    }
+
+    static let inputGroups = [Group(id: "group.modifiers", keys: modifierKeys),
+                              Group(id: "group.lock", keys: [Key(57, "Caps Lock", aliases: ["CapsLock", "キャプスロック"])])] +
         groups + [systemKeyGroup]
 
     static func name(for code: CGKeyCode) -> String {

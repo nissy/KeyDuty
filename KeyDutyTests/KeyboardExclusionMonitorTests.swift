@@ -27,6 +27,7 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
     private var executor: ExclusionActionExecutor!
     private var monitor: KeyMonitor!
     private var deviceManager: KeyboardDeviceManager!
+    private var hidKeyRemapper: HIDKeyRemapper!
 
     override func setUp() async throws {
         suite = "KeyboardExclusionMonitorTests.\(UUID())"
@@ -36,9 +37,16 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
         executor = ExclusionActionExecutor()
         let resolver = KeyboardEventSourceResolver { $0 == 1 ? "included" : "excluded" }
         deviceManager = KeyboardDeviceManager(sourceResolver: resolver)
+        var mappings: [HIDKeyRemapper.Mapping] = []
+        let service = HIDKeyRemapper.Service(deviceID: 1, readMappings: { mappings }, writeMappings: {
+            mappings = $0
+            return true
+        })
+        hidKeyRemapper = HIDKeyRemapper { _ in [service] }
         monitor = KeyMonitor(
             preferences: preferences, sender: try KeySender(poster: poster, canPostEvents: { true }),
             actionExecutor: executor, keyboardDeviceManager: deviceManager,
+            hidKeyRemapper: hidKeyRemapper,
             isSecureInputEnabled: { false }, currentModifierFlags: { [] },
             onError: { XCTFail($0.localizedDescription) }
         )
@@ -189,12 +197,56 @@ final class KeyboardExclusionMonitorTests: XCTestCase {
 
     func testCapsLockExclusionPreservesOriginalToggle() throws {
         configure(KeyAssignment(sourceKeyCode: 57, action: .eisu))
+        XCTAssertTrue(hidKeyRemapper.update(connected: [1, 2], rules: [1: [HIDKeyboardUsage.capsLock: 0]]))
         let excluded = try event(57, .flagsChanged, sender: 2, flags: .maskAlphaShift)
         XCTAssertTrue(monitor.handle(type: .flagsChanged, event: excluded) === excluded)
+        deviceManager.capsLockPresses.send(KeyboardEventOrigin(senderID: 2, keyboardID: "excluded"))
         XCTAssertTrue(poster.requests.isEmpty)
-        let included = try event(57, .flagsChanged)
-        XCTAssertTrue(monitor.handle(type: .flagsChanged, event: included) === included)
+        deviceManager.capsLockPresses.send(KeyboardEventOrigin(senderID: 1, keyboardID: "included"))
         XCTAssertEqual(poster.requests.map(\.keyCode), [102, 102])
+    }
+
+    func testFnNativeDestinationsUseThePhysicalKeyAndKeepOtherKeyboardRules() throws {
+        let fn = ModifierKey.function.hidUsage
+        let rightControl = ModifierKey.rightControl.hidUsage
+        let aKey: UInt64 = 0x7_0000_0004
+        let assignment = KeyAssignment(sourceKeyCode: ModifierKey.rightControl.keyCode, action: .fnGlobe)
+        XCTAssertTrue(assignment.isValid)
+        XCTAssertEqual(assignment.hidRules, [rightControl: fn])
+        XCTAssertEqual(KeyAssignment(sourceKeyCode: 0, action: .fnGlobe).hidRules, [aKey: fn])
+        XCTAssertFalse(KeyAssignment(sourceKeyCode: ModifierKey.function.keyCode, action: .fnGlobe).isValid)
+        XCTAssertFalse(KeyAssignment(sourceKeyCode: SystemKey.playPause.keyCode, action: .fnGlobe).isValid)
+        let aliasRules = KeyAssignment(sourceKeyCode: 105, action: .fnGlobe).hidRules
+        XCTAssertEqual(aliasRules, [0x7_0000_0046: fn, 0x7_0000_0068: fn])
+
+        var firstMappings: [HIDKeyRemapper.Mapping] = []
+        var secondMappings: [HIDKeyRemapper.Mapping] = []
+        let first = HIDKeyRemapper.Service(deviceID: 1, readMappings: { firstMappings }, writeMappings: {
+            firstMappings = $0
+            return true
+        }, systemMappedSources: { [rightControl] })
+        let second = HIDKeyRemapper.Service(deviceID: 2, readMappings: { secondMappings }, writeMappings: {
+            secondMappings = $0
+            return true
+        })
+        let remapper = HIDKeyRemapper { _ in [first, second] }
+        let secondRules = [rightControl: fn, HIDKeyboardUsage.capsLock: 0]
+        let rules: [UInt64: HIDKeyRemapper.Rules] = [1: [rightControl: fn, aKey: fn], 2: secondRules]
+        XCTAssertFalse(remapper.update(connected: [1, 2], rules: rules))
+        XCTAssertEqual(remapper.activeRules, [1: [aKey: fn], 2: secondRules])
+        XCTAssertEqual(firstMappings, [HIDKeyRemapper.mapping(from: aKey, to: fn)])
+        XCTAssertEqual(secondMappings, [HIDKeyRemapper.mapping(from: HIDKeyboardUsage.capsLock, to: 0),
+                                        HIDKeyRemapper.mapping(from: rightControl, to: fn)])
+        XCTAssertTrue(remapper.update(connected: [1, 2], rules: [:]))
+        XCTAssertTrue(firstMappings.isEmpty)
+        XCTAssertTrue(secondMappings.isEmpty)
+
+        preferences.keyAssignments = [assignment]
+        for flags: CGEventFlags in [.maskControl, []] {
+            let input = try event(ModifierKey.rightControl.keyCode, .flagsChanged, flags: flags)
+            XCTAssertTrue(monitor.handle(type: .flagsChanged, event: input) === input)
+        }
+        XCTAssertTrue(poster.requests.isEmpty)
     }
 
     func testUnknownSourceBypassesRestrictedButNotUnrestrictedAssignments() throws {

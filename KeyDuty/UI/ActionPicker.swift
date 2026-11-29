@@ -5,6 +5,8 @@ struct ActionPicker: View {
     let preferences: Preferences
     var isCompact = false
     var allowsNoAction = false
+    var allowsModifierDestination = false
+    var allowsFnDestination = false
     var accessibilityTitle = L10n.text("common.destination")
     @State private var isPresented = false
 
@@ -12,7 +14,7 @@ struct ActionPicker: View {
         switch selection {
         case .none: L10n.text(allowsNoAction ? "common.doNothing" : "action.choose")
         case let .sendKey(code): KeyCatalog.name(for: code)
-        case let .system(action): action.displayName
+        case .fnGlobe, .system, .openURI: selection.displayName
         }
     }
 
@@ -33,6 +35,8 @@ struct ActionPicker: View {
             HStack(spacing: 6) {
                 if let action = selection.systemAction {
                     Image(systemName: action.symbol).accessibilityHidden(true)
+                } else if selection.uriAction != nil {
+                    Image(systemName: "link").accessibilityHidden(true)
                 }
                 Text(label)
                     .lineLimit(1)
@@ -53,33 +57,58 @@ struct ActionPicker: View {
         .help(name)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(name)
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            ActionPickerContent(selection: selection, preferences: preferences, allowsNoAction: allowsNoAction) {
+        .sheet(isPresented: $isPresented) {
+            ActionPickerContent(
+                title: accessibilityTitle, selection: selection, preferences: preferences,
+                allowsNoAction: allowsNoAction, allowsModifierDestination: allowsModifierDestination,
+                allowsFnDestination: allowsFnDestination
+            ) {
                 selection = $0
                 isPresented = false
             }
+            .interactiveDismissDisabled()
         }
     }
 }
 
 private struct ActionPickerContent: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
     let selection: KeyAction
     let preferences: Preferences
     let allowsNoAction: Bool
+    let allowsModifierDestination: Bool
+    let allowsFnDestination: Bool
     let onSelect: (KeyAction) -> Void
     @State private var showsActions: Bool
+    @State private var showsURIForm: Bool
+    @State private var uri: String
+    @State private var uriName: String
 
-    init(selection: KeyAction, preferences: Preferences, allowsNoAction: Bool,
+    init(title: String, selection: KeyAction, preferences: Preferences, allowsNoAction: Bool,
+         allowsModifierDestination: Bool, allowsFnDestination: Bool,
          onSelect: @escaping (KeyAction) -> Void) {
+        self.title = title
         self.selection = selection
         self.preferences = preferences
         self.allowsNoAction = allowsNoAction
+        self.allowsModifierDestination = allowsModifierDestination
+        self.allowsFnDestination = allowsFnDestination
         self.onSelect = onSelect
-        _showsActions = State(initialValue: selection.systemAction != nil)
+        _showsActions = State(initialValue: selection.usesActionQueue)
+        _showsURIForm = State(initialValue: selection.uriAction != nil)
+        _uri = State(initialValue: selection.uriAction?.uri ?? "")
+        _uriName = State(initialValue: selection.uriAction?.name ?? "")
     }
 
     var body: some View {
         VStack(spacing: 0) {
+            Text(title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding([.horizontal, .top], 16)
+
             Picker(L10n.text("action.type"), selection: $showsActions) {
                 Text(L10n.text("common.key")).tag(false)
                 Text(L10n.text("common.action")).tag(true)
@@ -104,45 +133,52 @@ private struct ActionPickerContent: View {
             }
 
             if showsActions {
-                actions
+                if showsURIForm { uriForm } else { actions }
             } else {
                 KeyPickerContent(
                     selection: selectedKeyCode, allowsModifiers: false, preferences: preferences,
+                    includesOutputModifiers: allowsModifierDestination, includesFunctionKey: allowsFnDestination,
                     showsEmptySelection: !allowsNoAction
                 ) { code in
-                    onSelect(code.map { .sendKey(keyCode: $0) } ?? .none)
+                    onSelect(code.map { keyCode in
+                        if allowsFnDestination && keyCode == ModifierKey.function.keyCode { return .fnGlobe }
+                        return .sendKey(keyCode: keyCode)
+                    } ?? .none)
                 }
             }
+
+            Divider()
+            HStack {
+                Spacer()
+                Button(L10n.text("common.cancel"), role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                if showsActions && showsURIForm {
+                    Button(L10n.text("action.uriApply")) { onSelect(.openURI(draftURI)) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(draftURI.url == nil)
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(16)
         }
-        .frame(width: 320)
+        .frame(width: 360)
     }
 
     private var selectedKeyCode: CGKeyCode? {
         if case let .sendKey(code) = selection { return code }
+        if allowsFnDestination && selection == .fnGlobe { return ModifierKey.function.keyCode }
         return nil
     }
 
     private var actions: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(SystemAction.allCases) { action in
-                Button { onSelect(.system(action)) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: action.symbol)
-                            .frame(width: 20)
-                            .accessibilityHidden(true)
-                        Text(action.displayName)
-                        Spacer(minLength: 0)
-                        if selection == .system(action) { Image(systemName: "checkmark") }
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(height: 38)
-                    .contentShape(Rectangle())
-                    .background(
-                        selection == .system(action) ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 5)
-                    )
+                actionRow(action.displayName, symbol: action.symbol, selected: selection == .system(action)) {
+                    onSelect(.system(action))
                 }
-                .buttonStyle(.plain)
+            }
+            actionRow(L10n.text("action.openURI"), symbol: "link", selected: selection.uriAction != nil) {
+                showsURIForm = true
             }
             Divider().padding(.vertical, 8)
             Text(L10n.text("action.mediaHelp"))
@@ -150,6 +186,48 @@ private struct ActionPickerContent: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(16)
+    }
+
+    private func actionRow(
+        _ title: String, symbol: String, selected: Bool, perform: @escaping () -> Void
+    ) -> some View {
+        Button(action: perform) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 20).accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 0)
+                if selected { Image(systemName: "checkmark") }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 38)
+            .contentShape(Rectangle())
+            .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var draftURI: OpenURIAction {
+        let address = uri.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = uriName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return OpenURIAction(uri: address, name: title.isEmpty ? nil : title)
+    }
+
+    private var uriForm: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { showsURIForm = false } label: {
+                Label(L10n.text("action.list"), systemImage: "chevron.left")
+            }
+            .buttonStyle(.plain)
+            TextField(L10n.text("action.uri"), text: $uri)
+            TextField(L10n.text("action.uriName"), text: $uriName)
+            if !draftURI.uri.isEmpty && draftURI.url == nil {
+                Text(L10n.text("error.invalidURI"))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .textFieldStyle(.roundedBorder)
         .padding(16)
     }
 }

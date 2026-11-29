@@ -17,7 +17,9 @@ final class ShortcutRemappingTests: XCTestCase {
         var remapper = KeyRemapper()
         let shortcuts: [KeyboardShortcut: KeyAction] = [shortcut: .system(.sleep)]
         for event in [try event(), try event(repeating: true), try event(repeating: true)] {
-            let result = try remapper.remap(event, mappings: [0: 11], actions: [0: .mediaPlay], shortcuts: shortcuts)
+            let result = try remapper.remap(
+                event, mappings: [0: 11], actions: [0: .system(.mediaPlay)], shortcuts: shortcuts
+            )
             XCTAssertNil(result.event)
             XCTAssertNil(result.action)
         }
